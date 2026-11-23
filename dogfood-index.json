@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "4c25f569aafe9e651db4c62197ad40f5f987ec47"
+    "sha": "2eebdfbd73d03599be2fb8b61af4e23085e4a8ec"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-11-21T05:04:27Z",
+  "prepared_at": "2026-11-23T16:33:36Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
@@ -28,20 +28,57 @@
             "original": [
               "ea96587609627913db0c81195e4f694863e203f3"
             ]
+          },
+          {
+            "sha": "ca7edab1fec5d030ad1dfd57ca751e6a6b224c5f",
+            "title": "Dogfood: follow Stan Math dogfood to 7aaf2f5 (CVODES adjoint fix, categorical/multinomial gradients)",
+            "original": [
+              "ca7edab1fec5d030ad1dfd57ca751e6a6b224c5f"
+            ]
           }
         ],
-        "why_together": "One commit: the submodule, the Makefile default and the paths that name Stan Math's directory."
+        "why_together": "The first commit adds the submodule, the Makefile default and the paths that name Stan Math's directory; each later commit only moves the submodule to the current nsiccha/math dogfood tip."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Stan Math dogfood",
           "repo": "nsiccha/math",
-          "sha": "74d1813da60169ccf55206f8fcce2fcb2857ad8f",
+          "sha": "7aaf2f59b613fa573eabacf4e662171f34c55200",
           "why": "The Stan Math commit the math submodule pins."
         }
       ],
-      "validation": []
+      "validation": [
+        {
+          "base": "e65d2ca111b8137b67f38cdd986beb04f729c61a",
+          "julia": "1.10.12",
+          "native_build": "BridgeStan 2eebdfbd73d03599be2fb8b61af4e23085e4a8ec (dogfood): Stan a6806ef8477a7b5f65b27449ec33528c162bc024, Stan Math 7aaf2f59b613fa573eabacf4e662171f34c55200 (nsiccha/math dogfood), stanc3 v2.40.0, Linux x86_64, GCC 15.2.0, STAN_THREADS=true, O=0 (as BridgeStan's CI builds its test models)",
+          "tests": [
+            "julia/test/model_tests.jl",
+            "julia/test/compile_tests.jl"
+          ],
+          "result": "passed",
+          "detail": "All 19 test models built. model_tests.jl 3136 of 3136 (including the release_memory testsets) and compile_tests.jl 13 of 13 passed with julia -t 2, as they did on Stan Math 74d1813da60169ccf55206f8fcce2fcb2857ad8f."
+        },
+        {
+          "base": "e65d2ca111b8137b67f38cdd986beb04f729c61a",
+          "native_build": "The same source, STAN_THREADS=true at BridgeStan's default optimisation.",
+          "tests": [],
+          "result": "passed",
+          "detail": "A manual check, not in the suite, of the categorical and multinomial gradient fix in Stan Math: with theta = softmax([s - 1000, s, 0]) at s = 0.3, theta[1] underflows to exactly 0. The gradient of {2} ~ categorical(theta) (array form) and of {0, 2, 1} ~ multinomial(theta) was NaN with Stan Math 74d1813da60169ccf55206f8fcce2fcb2857ad8f and is now finite: 0.12555748318834098 for the array form, equal to the scalar form 2 ~ categorical(theta), and -0.02332755043497703 for multinomial."
+        },
+        {
+          "base": "e65d2ca111b8137b67f38cdd986beb04f729c61a",
+          "tests": [
+            "julia/test/util_tests.jl",
+            "python/test",
+            "R/tests",
+            "rust/tests"
+          ],
+          "result": "not-run",
+          "detail": "Not run on this Stan Math: macOS, Windows, the Python, R and Rust suites, and julia/test/util_tests.jl (it deletes and re-downloads the shared source home under ~/.bridgestan on the test host). No BridgeStan test model uses the CVODES adjoint solver (ode_sundials uses ode_bdf), so that fix is covered by Stan Math's own tests only."
+        }
+      ]
     },
     {
       "id": "autodiff-memory-release",
@@ -148,9 +185,16 @@
             "original": [
               "4c25f569aafe9e651db4c62197ad40f5f987ec47"
             ]
+          },
+          {
+            "sha": "2eebdfbd73d03599be2fb8b61af4e23085e4a8ec",
+            "title": "Dogfood: pin the Julia source download to ca7edab (Stan Math 7aaf2f5)",
+            "original": [
+              "2eebdfbd73d03599be2fb8b61af4e23085e4a8ec"
+            ]
           }
         ],
-        "why_together": "One commit: the pin, the download, the pin's test and the documentation. It changes only julia/, so the source it pins (its parent) is the package's."
+        "why_together": "The first commit adds the pin, the download, the pin's test and the documentation, and changes only julia/, so the source it pins (its parent) is the package's. Each later commit only rewrites the pin to the commit before it, after something outside julia/ changed."
       },
       "depends_on": [],
       "requires": [],
@@ -166,6 +210,15 @@
           ],
           "result": "passed",
           "detail": "With BRIDGESTAN unset: util_tests.jl downloaded the source in 11 s (35 MB of archives) to ~/.bridgestan/bridgestan-2.9.0-dogfood-ea9658760962, whose 21112 files have the blobs of the three pinned trees (the symlink rust/src/bridgestan.h is copied as a file, as upstream's download does). compile_tests.jl 13 of 13 passed against it. A model compiled there exports bs_release_memory and release_memory returned [:released]; the same model compiled by the previous dogfood tip against upstream's 2.9.0 release did not export it and release_memory raised. dogfood_source_tests.jl 5 of 5 passed, and failed on a wrong submodule commit and on a stale pin."
+        },
+        {
+          "base": "e65d2ca111b8137b67f38cdd986beb04f729c61a",
+          "julia": "1.10.12",
+          "tests": [
+            "julia/test/dogfood_source_tests.jl"
+          ],
+          "result": "passed",
+          "detail": "5 of 5 passed for the pin to ca7edab1fec5d030ad1dfd57ca751e6a6b224c5f with Stan a6806ef8477a7b5f65b27449ec33528c162bc024 and Stan Math 7aaf2f59b613fa573eabacf4e662171f34c55200. The download code is unchanged since the ea96587 run above; GitHub serves the archive of the new pin only once that commit is published."
         }
       ]
     }
