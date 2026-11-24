@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "2eebdfbd73d03599be2fb8b61af4e23085e4a8ec"
+    "sha": "7523e54e2fa8ac3f2c971d92f1222cebabcedbf5"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-11-23T16:33:36Z",
+  "prepared_at": "2026-11-24T19:47:14Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
@@ -192,6 +192,13 @@
             "original": [
               "2eebdfbd73d03599be2fb8b61af4e23085e4a8ec"
             ]
+          },
+          {
+            "sha": "7523e54e2fa8ac3f2c971d92f1222cebabcedbf5",
+            "title": "Dogfood: pin the Julia source download to 6eb866d (std::domain_error return code)",
+            "original": [
+              "7523e54e2fa8ac3f2c971d92f1222cebabcedbf5"
+            ]
           }
         ],
         "why_together": "The first commit adds the pin, the download, the pin's test and the documentation, and changes only julia/, so the source it pins (its parent) is the package's. Each later commit only rewrites the pin to the commit before it, after something outside julia/ changed."
@@ -219,6 +226,63 @@
           ],
           "result": "passed",
           "detail": "5 of 5 passed for the pin to ca7edab1fec5d030ad1dfd57ca751e6a6b224c5f with Stan a6806ef8477a7b5f65b27449ec33528c162bc024 and Stan Math 7aaf2f59b613fa573eabacf4e662171f34c55200. The download code is unchanged since the ea96587 run above; GitHub serves the archive of the new pin only once that commit is published."
+        }
+      ]
+    },
+    {
+      "id": "stan-exception-class",
+      "role": "fix",
+      "title": "Tell Stan's rejection (std::domain_error) apart from other exceptions",
+      "summary": "Stan raises a std::domain_error for a failed argument check (a distribution argument that is not finite, or not positive where it must be) and for reject(), and its own samplers treat exactly this class as rejecting the proposal: base_hamiltonian.hpp catches only std::domain_error and sets the potential to +inf, while any other exception stops the run. BridgeStan returned -1 for every exception, so a caller could not tell a rejection from an index out of range or a size mismatch without parsing the message. The functions that return a code now return -2 for a std::domain_error and -1 for any other exception, with the same message, and BridgeStan.jl throws the exported StanDomainError for -2 and ErrorException otherwise. A caller that tests for a nonzero code is unchanged.",
+      "repairs": [],
+      "upstream_refs": [],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "6eb866da5901b20697e4f27ae35b9df6cc52e8a5",
+            "title": "Return -2 for a std::domain_error, and throw StanDomainError in Julia",
+            "original": [
+              "6eb866da5901b20697e4f27ae35b9df6cc52e8a5"
+            ]
+          }
+        ],
+        "why_together": "One commit: handle_errors, the header documentation, the Julia exception type and the routing of every code-returning Julia call through it, the test model throw_class and the tests."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "e65d2ca111b8137b67f38cdd986beb04f729c61a",
+          "julia": "1.10.12",
+          "native_build": "BridgeStan 6eb866da5901b20697e4f27ae35b9df6cc52e8a5 (dogfood): Stan a6806ef8477a7b5f65b27449ec33528c162bc024, Stan Math 7aaf2f59b613fa573eabacf4e662171f34c55200 (nsiccha/math dogfood), stanc3 v2.40.0, Linux x86_64, GCC 15.2.0, STAN_THREADS=true, O=0 (as BridgeStan's CI builds its test models)",
+          "tests": [
+            "julia/test/model_tests.jl",
+            "julia/test/compile_tests.jl",
+            "julia/test/dogfood_source_tests.jl"
+          ],
+          "result": "passed",
+          "detail": "All 20 test models built, including the new throw_class. model_tests.jl 3162 of 3162 (3136 before plus 26 in the new exception class testset), compile_tests.jl 13 of 13 and dogfood_source_tests.jl 5 of 5 passed with julia -t 2. In throw_class, an unconstrained value of 1000 (gamma_lpdf's check on the overflowed parameter) and reject() now return -2 and throw StanDomainError from log_density, log_density_gradient, log_density_hessian and log_density_hessian_vector_product; a data index of 0 (std::out_of_range) still returns -1 and throws ErrorException. Before the change all three returned -1."
+        },
+        {
+          "base": "e65d2ca111b8137b67f38cdd986beb04f729c61a",
+          "native_build": "The same build; Python client installed from python/, Rust crate (bindgen over src/bridgestan.h, libclang 21).",
+          "tests": [
+            "python/test/test_stanmodel.py",
+            "rust/tests/loading.rs",
+            "rust/tests/model.rs"
+          ],
+          "result": "passed",
+          "detail": "Python test_stanmodel.py 22 passed and 2 skipped (its RuntimeError checks on the throw_* models pass with code -2); cargo test 13 and 8 passed (1 ignored, as upstream) and the doctest. Both clients test the code for nonzero, so they raise as before."
+        },
+        {
+          "base": "e65d2ca111b8137b67f38cdd986beb04f729c61a",
+          "tests": [
+            "julia/test/util_tests.jl",
+            "R/tests"
+          ],
+          "result": "not-run",
+          "detail": "Not run: macOS, Windows, the R suite (testthat is not installed on the test host; the R client tests the code for nonzero, as Python and Rust do), and julia/test/util_tests.jl (it deletes and re-downloads the shared source home under ~/.bridgestan on the test host)."
         }
       ]
     }
