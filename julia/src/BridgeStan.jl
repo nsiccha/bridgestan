@@ -27,7 +27,8 @@ export StanModel,
     set_bridgestan_path!,
     compile_model,
     StanRNG,
-    new_rng
+    new_rng,
+    StanDomainError
 
 include("model.jl")
 include("download.jl")

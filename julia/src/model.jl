@@ -307,7 +307,7 @@ function param_constrain!(
         err::Ref{Cstring},
     )::Cint
     if rc != 0
-        error(handle_error(sm.lib, err, "param_constrain"))
+        throw(stan_error(sm.lib, err, rc, "param_constrain"))
     end
     out
 end
@@ -376,7 +376,7 @@ function param_unconstrain!(sm::StanModel, theta::Vector{Float64}, out::Vector{F
         err::Ref{Cstring},
     )::Cint
     if rc != 0
-        error(handle_error(sm.lib, err, "param_unconstrain"))
+        throw(stan_error(sm.lib, err, rc, "param_unconstrain"))
     end
     out
 end
@@ -428,7 +428,7 @@ function param_unconstrain_json!(sm::StanModel, theta::String, out::Vector{Float
         err::Ref{Cstring},
     )::Cint
     if rc != 0
-        error(handle_error(sm.lib, err, "param_unconstrain_json"))
+        throw(stan_error(sm.lib, err, rc, "param_unconstrain_json"))
     end
     out
 end
@@ -494,7 +494,7 @@ function param_initialize!(
         err::Ref{Cstring},
     )::Cint
     if rc != 0
-        error(handle_error(sm.lib, err, "param_initialize"))
+        throw(stan_error(sm.lib, err, rc, "param_initialize"))
     end
     out
 end
@@ -560,7 +560,7 @@ function log_density(
         err::Ref{Cstring},
     )::Cint
     if rc != 0
-        error(handle_error(sm.lib, err, "log_density"))
+        throw(stan_error(sm.lib, err, rc, "log_density"))
     end
     lp[]
 end
@@ -607,7 +607,7 @@ function log_density_gradient!(
         err::Ref{Cstring},
     )::Cint
     if rc != 0
-        error(handle_error(sm.lib, err, "log_density_gradient"))
+        throw(stan_error(sm.lib, err, rc, "log_density_gradient"))
     end
     (lp[], out)
 end
@@ -685,7 +685,7 @@ function log_density_hessian!(
         err::Ref{Cstring},
     )::Cint
     if rc != 0
-        error(handle_error(sm.lib, err, "log_density_hessian"))
+        throw(stan_error(sm.lib, err, rc, "log_density_hessian"))
     end
     (lp[], out_grad, reshape(out_hess, (dims, dims)))
 end
@@ -762,7 +762,7 @@ function log_density_hessian_vector_product!(
         err::Ref{Cstring},
     )::Cint
     if rc != 0
-        error(handle_error(sm.lib, err, "log_density_hessian_vector_product"))
+        throw(stan_error(sm.lib, err, rc, "log_density_hessian_vector_product"))
     end
     (lp[], out)
 end
@@ -888,6 +888,44 @@ function _trim_freed_memory()
         err isa ErrorException || rethrow()
     end
     return nothing
+end
+
+"""
+    StanDomainError(msg)
+
+The exception a [`StanModel`](@ref) method throws when the Stan program raised a
+`std::domain_error`: a failed argument check (for example a distribution
+argument that is not finite, or not positive where it must be) or `reject()`.
+[`param_initialize`](@ref) also throws it when no initial value was found.
+
+Stan's own samplers treat exactly this class as rejecting the proposal (its log
+density is ``-\\infty``) and stop on every other exception, such as an index out of
+range or a size mismatch. BridgeStan.jl throws those as `ErrorException`, so a
+caller can tell the two apart:
+
+```julia
+lp = try
+    log_density(sm, q)
+catch e
+    e isa StanDomainError || rethrow()
+    -Inf
+end
+```
+
+`msg` is BridgeStan's message for the exception, which names the failed check
+and its location in the Stan program.
+"""
+struct StanDomainError <: Exception
+    msg::String
+end
+
+Base.showerror(io::IO, e::StanDomainError) = print(io, "StanDomainError: ", e.msg)
+
+# The exception for a nonzero code from a C function that returns one:
+# -2 is a std::domain_error and -1 any other exception (bridgestan.h).
+function stan_error(lib::Ptr{Nothing}, err::Ref{Cstring}, rc::Integer, method::String)
+    msg = handle_error(lib, err, method)
+    return rc == -2 ? StanDomainError(msg) : ErrorException(msg)
 end
 
 """

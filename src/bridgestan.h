@@ -164,8 +164,8 @@ BS_PUBLIC int bs_param_unc_num(const bs_model* m);
  * Set the sequence of constrained parameters based on the specified
  * unconstrained parameters, including transformed parameters and/or
  * generated quantities as specified, and return a return code of 0
- * for success and -1 for failure.  Parameter order is as declared
- * in the Stan program, with multivariate parameters given in
+ * for success and a negative code for failure.  Parameter order is as
+ * declared in the Stan program, with multivariate parameters given in
  * last-index-major order.
  *
  * @param[in] m pointer to model structure
@@ -179,8 +179,8 @@ BS_PUBLIC int bs_param_unc_num(const bs_model* m);
  * @param[out] error_msg a pointer to a string that will be allocated if there
  * is an error. This must later be freed by calling \link bs_free_error_msg()
  * \endlink.
- * @return code 0 if successful and code -1 if there is an exception
- * in the underlying Stan code
+ * @return code 0 if successful, code -2 if the underlying Stan code threw a
+ * `std::domain_error`, and code -1 if it threw any other exception
  */
 BS_PUBLIC int bs_param_constrain(const bs_model* m, bool include_tp,
                                  bool include_gq, const double* theta_unc,
@@ -189,8 +189,8 @@ BS_PUBLIC int bs_param_constrain(const bs_model* m, bool include_tp,
 /**
  * Set the sequence of unconstrained parameters based on the
  * specified constrained parameters, and return a return code of 0
- * for success and -1 for failure.  Parameter order is as declared
- * in the Stan program, with multivariate parameters given in
+ * for success and a negative code for failure.  Parameter order is as
+ * declared in the Stan program, with multivariate parameters given in
  * last-index-major order.
  *
  * @param[in] m pointer to model structure
@@ -199,8 +199,8 @@ BS_PUBLIC int bs_param_constrain(const bs_model* m, bool include_tp,
  * @param[out] error_msg a pointer to a string that will be allocated if there
  * is an error. This must later be freed by calling \link bs_free_error_msg()
  * \endlink.
- * @return code 0 if successful and code -1 if there is an exception
- * in the underlying Stan code
+ * @return code 0 if successful, code -2 if the underlying Stan code threw a
+ * `std::domain_error`, and code -1 if it threw any other exception
  */
 BS_PUBLIC int bs_param_unconstrain(const bs_model* m, const double* theta,
                                    double* theta_unc, char** error_msg);
@@ -208,7 +208,7 @@ BS_PUBLIC int bs_param_unconstrain(const bs_model* m, const double* theta,
 /**
  * Set the sequence of unconstrained parameters based on the JSON
  * specification of the constrained parameters, and return a return
- * code of 0 for success and -1 for failure.
+ * code of 0 for success and a negative code for failure.
  * The JSON is expected to be in the
  * <a href="https://mc-stan.org/docs/cmdstan-guide/json.html">JSON Format for
  * CmdStan</a>.
@@ -219,8 +219,8 @@ BS_PUBLIC int bs_param_unconstrain(const bs_model* m, const double* theta,
  * @param[out] error_msg a pointer to a string that will be allocated if there
  * is an error. This must later be freed by calling \link bs_free_error_msg()
  * \endlink.
- * @return code 0 if successful and code -1 if there is an exception
- * in the underlying Stan code
+ * @return code 0 if successful, code -2 if the underlying Stan code threw a
+ * `std::domain_error`, and code -1 if it threw any other exception
  */
 BS_PUBLIC int bs_param_unconstrain_json(const bs_model* m, const char* json,
                                         double* theta_unc, char** error_msg);
@@ -231,7 +231,7 @@ BS_PUBLIC int bs_param_unconstrain_json(const bs_model* m, const char* json,
  * Any parameter not specified in the provided JSON will be randomly selected
  * uniformly from `[-init_radius, init_radius)`. The resulting point will be
  * checked for a finite log density value, and retried up to the specified
- * number of times. If all such retries fail, the function will return -1
+ * number of times. If all such retries fail, the function will return -2
  * to indicate an error.
  *
  * The JSON is expected to be in the
@@ -251,9 +251,10 @@ BS_PUBLIC int bs_param_unconstrain_json(const bs_model* m, const char* json,
  * @param[out] error_msg a pointer to a string that will be allocated if there
  * is an error. This must later be freed by calling \link bs_free_error_msg()
  * \endlink.
- * @return code 0 if successful and code -1 if there is an exception
- * in the underlying Stan code or if the initialization failed to find a value
- * with finite log density.
+ * @return code 0 if successful, code -2 if the underlying Stan code threw a
+ * `std::domain_error` or the initialization failed to find a value with
+ * finite log density, and code -1 if the Stan code threw any other
+ * exception
  */
 BS_PUBLIC int bs_param_initialize(const bs_model* m, const char* json,
                                   bs_rng* rng, double init_radius,
@@ -264,8 +265,17 @@ BS_PUBLIC int bs_param_initialize(const bs_model* m, const char* json,
  * Set the log density of the specified parameters, dropping
  * constants if `propto` is `true` and including the Jacobian terms
  * resulting from constraining parameters if `jacobian` is `true`,
- * and return a return code of 0 for success and -1 if there is an
- * exception executing the Stan program.
+ * and return a return code of 0 for success and a negative code if
+ * there is an exception executing the Stan program.
+ *
+ * The negative code tells the exception's class apart, as it does for
+ * every function here that returns one. Code -2 is a
+ * `std::domain_error`: a failed argument check (such as a distribution
+ * argument that is not finite, or not positive where it must be) or
+ * `reject()`. Stan's own samplers treat exactly this class as rejecting
+ * the proposal. Code -1 is any other exception, such as a
+ * `std::out_of_range` from an index outside its container; those
+ * samplers stop on it.
  *
  * @param[in] m pointer to model structure
  * @param[in] propto `true` to discard constant terms
@@ -275,8 +285,8 @@ BS_PUBLIC int bs_param_initialize(const bs_model* m, const char* json,
  * @param[out] error_msg a pointer to a string that will be allocated if there
  * is an error. This must later be freed by calling \link bs_free_error_msg()
  * \endlink.
- * @return code 0 if successful and code -1 if there is an exception
- * in the underlying Stan code
+ * @return code 0 if successful, code -2 if the underlying Stan code threw a
+ * `std::domain_error`, and code -1 if it threw any other exception
  */
 BS_PUBLIC int bs_log_density(const bs_model* m, bool propto, bool jacobian,
                              const double* theta_unc, double* lp,
@@ -287,7 +297,8 @@ BS_PUBLIC int bs_log_density(const bs_model* m, bool propto, bool jacobian,
  * dropping constants if `propto` is `true` and including the
  * Jacobian terms resulting from constraining parameters if
  * `jacobian` is `true`, and return a return code of 0 for success
- * and -1 if there is an exception executing the Stan program.  The
+ * and a negative code if there is an exception executing the Stan
+ * program (see \link bs_log_density() \endlink).  The
  * gradient must have enough space to hold the gradient.
  *
  * The gradients are computed using automatic differentiation.
@@ -301,8 +312,8 @@ BS_PUBLIC int bs_log_density(const bs_model* m, bool propto, bool jacobian,
  * @param[out] error_msg a pointer to a string that will be allocated if there
  * is an error. This must later be freed by calling \link bs_free_error_msg()
  * \endlink.
- * @return code 0 if successful and code -1 if there is an exception
- * in the underlying Stan code
+ * @return code 0 if successful, code -2 if the underlying Stan code threw a
+ * `std::domain_error`, and code -1 if it threw any other exception
  */
 BS_PUBLIC int bs_log_density_gradient(const bs_model* m, bool propto,
                                       bool jacobian, const double* theta_unc,
@@ -314,7 +325,8 @@ BS_PUBLIC int bs_log_density_gradient(const bs_model* m, bool propto,
  * dropping constants if `propto` is `true` and including the
  * Jacobian terms resulting from constraining parameters if
  * `jacobian` is `true`, and return a return code of 0 for success
- * and -1 if there is an exception executing the Stan program.  The
+ * and a negative code if there is an exception executing the Stan
+ * program (see \link bs_log_density() \endlink).  The
  * pointer `grad` must have enough space to hold the gradient.  The
  * pointer `hessian` must have enough space to hold the Hessian.
  *
@@ -334,8 +346,8 @@ BS_PUBLIC int bs_log_density_gradient(const bs_model* m, bool propto,
  * @param[out] error_msg a pointer to a string that will be allocated if there
  * is an error. This must later be freed by calling \link bs_free_error_msg()
  * \endlink.
- * @return code 0 if successful and code -1 if there is an exception
- * in the underlying Stan code
+ * @return code 0 if successful, code -2 if the underlying Stan code threw a
+ * `std::domain_error`, and code -1 if it threw any other exception
  */
 BS_PUBLIC int bs_log_density_hessian(const bs_model* m, bool propto,
                                      bool jacobian, const double* theta_unc,
@@ -348,7 +360,8 @@ BS_PUBLIC int bs_log_density_hessian(const bs_model* m, bool propto,
  * specified value pointer and Hessian-vector product pointer, dropping
  * constants it `propto` is `true` and including the Jacobian adjustment if
  * `jacobian` is `true`. Returns a return code of 0 for success
- * and -1 if there is an exception executing the Stan program. The
+ * and a negative code if there is an exception executing the Stan
+ * program (see \link bs_log_density() \endlink). The
  * pointer `hvp` must have enough space to hold the product.
  *
  * Hessian-vector-products are computed using nested automatic
@@ -370,8 +383,8 @@ BS_PUBLIC int bs_log_density_hessian(const bs_model* m, bool propto,
  * @param[out] error_msg a pointer to a string that will be allocated if there
  * is an error. This must later be freed by calling \link bs_free_error_msg()
  * \endlink.
- * @return code 0 if successful and code -1 if there is an exception
- * in the underlying Stan code
+ * @return code 0 if successful, code -2 if the underlying Stan code threw a
+ * `std::domain_error`, and code -1 if it threw any other exception
  */
 BS_PUBLIC int bs_log_density_hessian_vector_product(
     const bs_model* m, bool propto, bool jacobian, const double* theta_unc,

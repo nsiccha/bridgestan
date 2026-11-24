@@ -108,6 +108,7 @@ param_unconstrain_json!
 param_initialize!
 StanRNG
 new_rng
+StanDomainError
 ```
 
 ### Compilation utilities
