@@ -9,7 +9,7 @@
 # for example after rebasing the dogfood line;
 # julia/test/dogfood_source_tests.jl checks them.
 repo = "https://github.com/nsiccha/bridgestan"
-commit = "ca7edab1fec5d030ad1dfd57ca751e6a6b224c5f"
+commit = "6eb866da5901b20697e4f27ae35b9df6cc52e8a5"
 
 [submodules.stan]
 repo = "https://github.com/stan-dev/stan"
