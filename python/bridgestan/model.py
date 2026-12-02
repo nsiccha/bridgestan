@@ -46,7 +46,9 @@ writeable_double_array = array_ptr(
     dtype=ctypes.c_double, flags=("C_CONTIGUOUS", "WRITEABLE")
 )
 star_star_char = ctypes.POINTER(ctypes.c_char_p)
-c_print_callback = ctypes.CFUNCTYPE(None, ctypes.POINTER(ctypes.c_char), ctypes.c_int)
+c_print_callback = ctypes.CFUNCTYPE(
+    None, ctypes.POINTER(ctypes.c_char), ctypes.c_size_t
+)
 
 
 @c_print_callback
@@ -164,11 +166,19 @@ class StanModel:
         self._free_error.restype = None
         self._free_error.argtypes = [ctypes.c_char_p]
 
+        # Install cleanup before acquiring a native model: later symbol lookup
+        # or a warning promoted to an exception can interrupt initialization.
+        self._destruct = self.stanlib.bs_model_destruct
+        self._destruct.restype = None
+        self._destruct.argtypes = [ctypes.c_void_p]
+
         self._set_print_callback = self.stanlib.bs_set_print_callback
-        self._set_print_callback.restype = None
+        self._set_print_callback.restype = ctypes.c_int
         self._set_print_callback.argtypes = [c_print_callback, star_star_char]
         if capture_stan_prints:
-            self._set_print_callback(_print_callback, None)
+            err = ctypes.c_char_p()
+            if self._set_print_callback(_print_callback, ctypes.byref(err)):
+                raise self._handle_error(err, "bs_set_print_callback")
 
         err = ctypes.c_char_p()
         self.model = self._construct(
@@ -248,7 +258,11 @@ class StanModel:
         self._param_unconstrain.restype = ctypes.c_int
         self._param_unconstrain.argtypes = [
             ctypes.c_void_p,
-            double_array,
+            array_ptr(
+                dtype=ctypes.c_double,
+                flags=("C_CONTIGUOUS",),
+                shape=(self._param_num(self.model, False, False),),
+            ),
             param_sized_out_array,
             star_star_char,
         ]
@@ -324,16 +338,14 @@ class StanModel:
             star_star_char,
         ]
 
-        self._destruct = self.stanlib.bs_model_destruct
-        self._destruct.restype = None
-        self._destruct.argtypes = [ctypes.c_void_p]
-
     def __del__(self) -> None:
         """
         Destroy the Stan model and free memory.
         """
-        if hasattr(self, "model") and hasattr(self, "_destruct"):
-            self._destruct(self.model)
+        model = getattr(self, "model", None)
+        if model and hasattr(self, "_destruct"):
+            self.model = None
+            self._destruct(model)
 
     def __repr__(self) -> str:
         data = f"{self.data!r}, " if self.data else ""
@@ -817,8 +829,10 @@ class StanModel:
         :return: An exception based on the.
         """
         if err:
-            string = ctypes.string_at(err).decode("utf-8")
-            self._free_error(err)
+            try:
+                string = ctypes.string_at(err).decode("utf-8")
+            finally:
+                self._free_error(err)
             return RuntimeError(string)
 
         return RuntimeError(f"Unknown error in {method}. ")
@@ -884,6 +898,10 @@ class StanRNG:
         """
         self.stanlib = lib
 
+        self._destruct = self.stanlib.bs_rng_destruct
+        self._destruct.restype = None
+        self._destruct.argtypes = [ctypes.c_void_p]
+
         construct = self.stanlib.bs_rng_construct
         construct.restype = ctypes.c_void_p
         construct.argtypes = [ctypes.c_uint, star_star_char]
@@ -893,10 +911,6 @@ class StanRNG:
         if not self.ptr:
             raise RuntimeError("Failed to construct RNG.")
 
-        self._destruct = self.stanlib.bs_rng_destruct
-        self._destruct.restype = None
-        self._destruct.argtypes = [ctypes.c_void_p]
-
     def __repr__(self) -> str:
         return f"StanRNG(seed={self.seed})"
 
@@ -904,5 +918,7 @@ class StanRNG:
         """
         Destroy the Stan model and free memory.
         """
-        if hasattr(self, "ptr") and hasattr(self, "_destruct"):
-            self._destruct(self.ptr)
+        ptr = getattr(self, "ptr", None)
+        if ptr and hasattr(self, "_destruct"):
+            self.ptr = None
+            self._destruct(ptr)

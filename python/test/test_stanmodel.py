@@ -288,6 +288,29 @@ def test_param_unconstrain():
         bridge.param_unconstrain(b, out=scratch_wrong)
 
 
+def test_param_unconstrain_input_shape():
+    # A simplex has different constrained and unconstrained sizes (5 and 4).
+    bridge = bs.StanModel(STAN_FOLDER / "simplex" / "simplex_model.so")
+    theta = np.full(5, 0.2)
+    expected = bridge.param_unconstrain(theta)
+    np.testing.assert_allclose(bridge.param_constrain(expected), theta)
+
+    out = np.full(4, np.nan)
+    for bad in (theta[:4], np.full(6, 0.2), theta.reshape(1, 5)):
+        with pytest.raises(ctypes.ArgumentError):
+            bridge.param_unconstrain(bad, out=out)
+        assert np.isnan(out).all()
+
+    # Reading an immutable input is supported; caller-managed ctypes inputs
+    # retain their existing contract, including responsibility for buffer size.
+    theta.flags.writeable = False
+    assert bridge.param_unconstrain(theta, out=out) is out
+    np.testing.assert_array_equal(out, expected)
+    params = (ctypes.c_double * 5)(*theta)
+    for values in (params, ctypes.cast(params, ctypes.POINTER(ctypes.c_double))):
+        np.testing.assert_array_equal(bridge.param_unconstrain(values), expected)
+
+
 def test_param_unconstrain_json():
     gaussian_so = STAN_FOLDER / "gaussian" / "gaussian_model.so"
     gaussian_data = STAN_FOLDER / "gaussian" / "gaussian.data.json"

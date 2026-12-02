@@ -268,6 +268,9 @@ StanModel <- R6::R6Class(
     #' @param theta The vector of constrained parameters.
     #' @return The unconstrained parameters of the model.
     param_unconstrain = function(theta) {
+      if (length(theta) != self$param_num()) {
+        stop("Incorrect number of constrained parameters.")
+      }
       vars <- .C(
         "bs_param_unconstrain_R",
         as.raw(private$model),
@@ -580,10 +583,10 @@ StanRNG <- R6::R6Class(
 
       if (all(vars$ptr_out == 0)) {
         stop(handle_error(
-          "construct_rng",
+          private$lib_name,
           vars$err_msg,
           vars$err_ptr,
-          private$lib_name
+          "construct_rng"
         ))
       } else {
         self$ptr <- vars$ptr_out
