@@ -29,6 +29,11 @@ jobs:
         with:
           channel: lts
 
+      - name: Set up Python for source-pin validation
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
       - name: Install Formatters
         run: |
           sudo apt install -y clang-format black isort
@@ -37,6 +42,7 @@ jobs:
 
       - name: Run formatting checks
         run: |
+          python tools/update_dogfood_source.py --check
           make format-check || (echo "::error title=Formatting::Formatting check failed, run \`make format\` locally" && exit 1)
 
   build:
@@ -53,15 +59,21 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Stan build caching
+      - name: Identify native dependencies
+        id: native-deps
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:stan HEAD:math | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Stan Math build caching
         uses: actions/cache@v6
         id: stan-cache
         with:
-          path: ./stan/
-          key: ${{ matrix.os }}-stan-${{ hashFiles('stan/src/stan/version.hpp') }}-v${{ env.CACHE_VERSION }}
+          path: ./math/
+          key: ${{ matrix.os }}-math-${{ steps.native-deps.outputs.sha }}-v${{ env.CACHE_VERSION }}
 
       - name: Set up PATH for C example
         if: matrix.os == 'windows-2022'
+        shell: pwsh
         run: |
           Add-Content $env:GITHUB_PATH "$(pwd)/math/lib/tbb"
           Add-Content $env:GITHUB_PATH "$(pwd)/test_models/full"
@@ -99,7 +111,7 @@ jobs:
         id: test-models
         with:
           path: ./test_models/
-          key: ${{ hashFiles('**/*.stan', 'src/*', 'stan/src/stan/version.hpp', 'Makefile') }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
+          key: ${{ hashFiles('**/*.stan', 'src/*', 'Makefile') }}-${{ steps.native-deps.outputs.sha }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
 
       - name: Build test models
         if: steps.test-models.outputs.cache-hit != 'true'
@@ -112,7 +124,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-2022]
-        python-version: ["3.9", "3.14"]
+        python-version: ["3.12", "3.15"]
       fail-fast: false
     steps:
       - name: Check out github
@@ -125,19 +137,24 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
-      - name: Restore Stan
+      - name: Identify native dependencies
+        id: native-deps
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:stan HEAD:math | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Stan Math
         uses: actions/cache@v6
         id: stan-cache
         with:
-          path: ./stan/
-          key: ${{ matrix.os }}-stan-${{ hashFiles('stan/src/stan/version.hpp') }}-v${{ env.CACHE_VERSION }}
+          path: ./math/
+          key: ${{ matrix.os }}-math-${{ steps.native-deps.outputs.sha }}-v${{ env.CACHE_VERSION }}
 
       - name: Restore built models
         uses: actions/cache@v6
         id: test-models
         with:
           path: ./test_models/
-          key: ${{ hashFiles('**/*.stan', 'src/*', 'stan/src/stan/version.hpp', 'Makefile') }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
+          key: ${{ hashFiles('**/*.stan', 'src/*', 'Makefile') }}-${{ steps.native-deps.outputs.sha }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
 
       - name: Install package
         run: |
@@ -172,7 +189,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-2022]
         julia-version: ["1"]
         include:
-          - julia-version: "lts"
+          - julia-version: "1.10"
             os: ubuntu-latest
       fail-fast: false
     steps:
@@ -186,19 +203,24 @@ jobs:
         with:
           channel: ${{ matrix.julia-version }}
 
-      - name: Restore Stan
+      - name: Identify native dependencies
+        id: native-deps
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:stan HEAD:math | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Stan Math
         uses: actions/cache@v6
         id: stan-cache
         with:
-          path: ./stan/
-          key: ${{ matrix.os }}-stan-${{ hashFiles('stan/src/stan/version.hpp') }}-v${{ env.CACHE_VERSION }}
+          path: ./math/
+          key: ${{ matrix.os }}-math-${{ steps.native-deps.outputs.sha }}-v${{ env.CACHE_VERSION }}
 
       - name: Restore built models
         uses: actions/cache@v6
         id: test-models
         with:
           path: ./test_models/
-          key: ${{ hashFiles('**/*.stan', 'src/*', 'stan/src/stan/version.hpp', 'Makefile') }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
+          key: ${{ hashFiles('**/*.stan', 'src/*', 'Makefile') }}-${{ steps.native-deps.outputs.sha }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
 
       - name: Check import
         run: |
@@ -242,18 +264,23 @@ jobs:
             any::testthat
             any::devtools
 
-      - name: Restore Stan
+      - name: Identify native dependencies
+        id: native-deps
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:stan HEAD:math | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Stan Math
         uses: actions/cache@v6
         with:
-          path: ./stan/
-          key: ${{ matrix.os }}-stan-${{ hashFiles('stan/src/stan/version.hpp') }}-v${{ env.CACHE_VERSION }}
+          path: ./math/
+          key: ${{ matrix.os }}-math-${{ steps.native-deps.outputs.sha }}-v${{ env.CACHE_VERSION }}
 
       - name: Restore built models
         uses: actions/cache@v6
         id: test-models
         with:
           path: ./test_models/
-          key: ${{ hashFiles('**/*.stan', 'src/*', 'stan/src/stan/version.hpp', 'Makefile') }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
+          key: ${{ hashFiles('**/*.stan', 'src/*', 'Makefile') }}-${{ steps.native-deps.outputs.sha }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
 
       - name: Run tests
         if: matrix.os != 'windows-2022'
@@ -269,6 +296,7 @@ jobs:
 
       - name: Run tests (windows)
         if: matrix.os == 'windows-2022'
+        shell: pwsh
         run: |
           cd R/tests/testthat
           gcc -fpic -shared -o test_collisions.dll test_collisions.c
@@ -296,21 +324,27 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Restore Stan
+      - name: Identify native dependencies
+        id: native-deps
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD:stan HEAD:math | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Stan Math
         uses: actions/cache@v6
         with:
-          path: ./stan/
-          key: ${{ matrix.os }}-stan-${{ hashFiles('stan/src/stan/version.hpp') }}-v${{ env.CACHE_VERSION }}
+          path: ./math/
+          key: ${{ matrix.os }}-math-${{ steps.native-deps.outputs.sha }}-v${{ env.CACHE_VERSION }}
 
       - name: Restore built models
         uses: actions/cache@v6
         id: test-models
         with:
           path: ./test_models/
-          key: ${{ hashFiles('**/*.stan', 'src/*', 'stan/src/stan/version.hpp', 'Makefile') }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
+          key: ${{ hashFiles('**/*.stan', 'src/*', 'Makefile') }}-${{ steps.native-deps.outputs.sha }}-${{ matrix.os }}-v${{ env.CACHE_VERSION }}
 
       - name: Set up TBB
         if: matrix.os == 'windows-2022'
+        shell: pwsh
         run: |
           Add-Content $env:GITHUB_PATH "$(pwd)/math/lib/tbb"
 

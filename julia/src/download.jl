@@ -48,20 +48,24 @@ unpacked into their directories. The source is assembled next to its final
 location and moved there in one step, so an interrupted download leaves no
 partial source behind.
 """
-function get_bridgestan_src()
-    mkpath(HOME_BRIDGESTAN)
-    staging = mktempdir(HOME_BRIDGESTAN; prefix = ".download-")
+function get_bridgestan_src(;
+    source = DOGFOOD_SOURCE,
+    home = HOME_BRIDGESTAN,
+    destination = CURRENT_BRIDGESTAN,
+)
+    mkpath(home)
+    staging = mktempdir(home; prefix = ".download-")
     try
         src = joinpath(staging, "bridgestan")
-        download_archive(DOGFOOD_SOURCE["repo"], DOGFOOD_SOURCE["commit"], src, staging)
-        for (path, sub) in DOGFOOD_SOURCE["submodules"]
+        download_archive(source["repo"], source["commit"], src, staging)
+        for (path, sub) in source["submodules"]
             download_archive(sub["repo"], sub["commit"], joinpath(src, path), staging)
         end
         try
-            mv(src, CURRENT_BRIDGESTAN)
+            mv(src, destination)
         catch
             # Another process installed the same source first.
-            isfile(joinpath(CURRENT_BRIDGESTAN, "Makefile")) || rethrow()
+            isfile(joinpath(destination, "Makefile")) || rethrow()
         end
     finally
         rm(staging; recursive = true, force = true)

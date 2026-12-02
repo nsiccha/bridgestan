@@ -2,7 +2,7 @@ using BridgeStan
 using Test
 
 # The source pinned in julia/dogfood_source.toml must be this checkout's: the
-# pinned commit's files outside julia/ are HEAD's, and its submodules are the
+# pinned commit's files except the three pin records are HEAD's, and its submodules are the
 # pinned ones. This needs git and the pinned commit, so a shallow checkout (as
 # in CI) or an installed package skips it.
 @testset "dogfood source pin" begin
@@ -16,7 +16,19 @@ using Test
     if !has_commit
         @test_skip "the pinned commit $commit is not in this checkout"
     else
-        @test success(git("diff", "--quiet", commit, "HEAD", "--", ".", ":(exclude)julia"))
+        @test success(
+            git(
+                "diff",
+                "--quiet",
+                commit,
+                "HEAD",
+                "--",
+                ".",
+                ":(exclude)julia/dogfood_source.toml",
+                ":(exclude)python/bridgestan/dogfood_source.json",
+                ":(exclude)R/inst/dogfood-source.dcf",
+            ),
+        )
         tree = read(git("ls-tree", "-r", commit), String)
         gitlinks =
             Dict(m[2] => m[1] for m in eachmatch(r"^160000 commit (\w+)\t(.+)$"m, tree))

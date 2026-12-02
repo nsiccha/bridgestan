@@ -49,7 +49,7 @@ one the package will download for you, you must use :func:`set_bridgestan_path`
 or the ``$BRIDGESTAN`` environment variable.
 
 
-Note that the Python package depends on Python 3.9+ and NumPy, and will install
+Note that the Python package depends on Python 3.12+ and NumPy, and will install
 NumPy if it is not already installed.
 
 Example Program

@@ -12,7 +12,7 @@ authors = [
     { name = "Bob Carpenter", email = "bcarpenter@flatironinstitute.org" },
     { name = "Edward Roualdes", email = "eroualdes@csuchico.edu" },
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = ["numpy", "dllist~=2.0.0", "stanio~=0.5.1"]
 dynamic = ["version"]
 
@@ -27,7 +27,7 @@ version = { attr = "bridgestan.__version.__version__" }
 packages = ["bridgestan"]
 
 [tool.setuptools.package-data]
-"bridgestan" = ["py.typed"]
+"bridgestan" = ["py.typed", "dogfood_source.json"]
 
 [project.optional-dependencies]
 test = ["pytest", "pytest-cov"]
