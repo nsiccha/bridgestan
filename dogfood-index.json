@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "7523e54e2fa8ac3f2c971d92f1222cebabcedbf5"
+    "sha": "f11a9b31cc295b38f5660980916ba3f2f47e3bc7"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-11-24T19:47:14Z",
+  "prepared_at": "2026-12-02T13:31:14Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
@@ -283,6 +283,50 @@
           ],
           "result": "not-run",
           "detail": "Not run: macOS, Windows, the R suite (testthat is not installed on the test host; the R client tests the code for nonzero, as Python and Rust do), and julia/test/util_tests.jl (it deletes and re-downloads the shared source home under ~/.bridgestan on the test host)."
+        }
+      ]
+    },
+    {
+      "id": "wrapper-buffer-and-error-ownership",
+      "role": "fix",
+      "title": "Validate constrained buffers and retain native cleanup on wrapper failures",
+      "summary": "Julia, Python and R reject wrong-size constrained arrays before native unconstrain calls. Python installs model/RNG destructors before acquisition, frees errors even if UTF-8 decoding fails, handles callback installation failure, uses size_t for print callbacks and clears released pointers. R routes RNG error deallocation through the model library.",
+      "repairs": [],
+      "upstream_refs": [],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "d56809afd658718ed4eb3b7091c5125a4aa03421",
+            "title": "Validate unconstrain inputs and make wrapper failure cleanup reliable",
+            "original": [
+              "8645777a5b13c429eb92dc7a2b6b5442ee728f60"
+            ]
+          },
+          {
+            "sha": "f11a9b31cc295b38f5660980916ba3f2f47e3bc7",
+            "title": "Dogfood: pin source download to wrapper safety fixes",
+            "original": [
+              "f11a9b31cc295b38f5660980916ba3f2f47e3bc7"
+            ]
+          }
+        ],
+        "why_together": "The wrapper repair and the source-download pin that delivers the same fork snapshot."
+      },
+      "depends_on": [],
+      "requires": [],
+      "validation": [
+        {
+          "base": "dd8c719284f74ae499a75c3b0bd0b22c0a3a31af",
+          "tests": [
+            "python/test/test_model_lifecycle.py",
+            "python/test/test_stanmodel.py (two unconstrain tests)",
+            "julia/test/model_tests.jl (two unconstrain testsets)",
+            "R/tests/testthat/test_unconstrain.R",
+            "R/tests/testthat/test_rng_errors.R"
+          ],
+          "result": "passed",
+          "detail": "Python 9 lifecycle/ABI tests plus 2 transform tests; Julia 11 assertions on 1.10.12; R 7 assertions. Candidate function signatures unchanged. Tests used existing native models except R setup rebuilt one simplex fixture. Fork application checked by three-way patch; no full fork rebuild. Shared-host 5x10000-call timing: median unconstrain time +13% Julia and +22% Python; noisy, not a performance-preservation claim."
         }
       ]
     }
