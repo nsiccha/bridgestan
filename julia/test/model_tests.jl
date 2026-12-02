@@ -249,6 +249,22 @@ end
     @test_throws DimensionMismatch BridgeStan.param_unconstrain!(model, b, scratch_wrong)
 end
 
+@testset "param_unconstrain input size" begin
+    # Constrained and unconstrained sizes differ for a simplex (5 and 4).
+    model = load_test_model("simplex", false)
+    theta = fill(0.2, 5)
+    expected = BridgeStan.param_unconstrain(model, theta)
+    @test BridgeStan.param_constrain(model, expected) ≈ theta
+
+    out = fill(NaN, 4)
+    for bad in (theta[1:4], fill(0.2, 6))
+        @test_throws DimensionMismatch BridgeStan.param_unconstrain!(model, bad, out)
+        @test all(isnan, out)
+    end
+    @test BridgeStan.param_unconstrain!(model, theta, out) === out
+    @test out == expected
+end
+
 @testset "param_unconstrain_json" begin
     model = load_test_model("gaussian")
     theta_unc = [0.2, log(1.9)]
