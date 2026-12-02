@@ -3,20 +3,20 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "f11a9b31cc295b38f5660980916ba3f2f47e3bc7"
+    "sha": "b0760bd4e88bf0e91d76e4c545781f4484b32236"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-12-02T13:31:14Z",
+  "prepared_at": "2026-12-02T14:46:15Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
       "role": "shared",
       "title": "Build against the Stan Math dogfood line",
-      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(). Stan stays at the commit upstream pins. The Windows TBB fallback paths in the wrappers and CI follow it to math/lib/tbb.",
+      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(). Stan stays at the commit upstream pins. The Windows TBB fallback paths in the wrappers and CI follow it to math/lib/tbb. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
       "repairs": [],
       "upstream_refs": [],
       "fix": {
@@ -35,16 +35,23 @@
             "original": [
               "ca7edab1fec5d030ad1dfd57ca751e6a6b224c5f"
             ]
+          },
+          {
+            "sha": "9f9d2600d83dc802c84dc79adda9e8c9ad3eb717",
+            "title": "Deliver pinned fork source to Python and R and track Math in native caches",
+            "original": [
+              "9f9d2600d83dc802c84dc79adda9e8c9ad3eb717"
+            ]
           }
         ],
-        "why_together": "The first commit adds the submodule, the Makefile default and the paths that name Stan Math's directory; each later commit only moves the submodule to the current nsiccha/math dogfood tip."
+        "why_together": "The initial commit establishes the separate Math submodule and native paths. Later commits follow the maintained Math fork; the source-delivery update also makes all native CI caches depend on both actual gitlinks."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "Stan Math dogfood",
           "repo": "nsiccha/math",
-          "sha": "7aaf2f59b613fa573eabacf4e662171f34c55200",
+          "sha": "8223d306f45d6af8e03de74af37ef5fff6d20e2a",
           "why": "The Stan Math commit the math submodule pins."
         }
       ],
@@ -77,6 +84,14 @@
           ],
           "result": "not-run",
           "detail": "Not run on this Stan Math: macOS, Windows, the Python, R and Rust suites, and julia/test/util_tests.jl (it deletes and re-downloads the shared source home under ~/.bridgestan on the test host). No BridgeStan test model uses the CVODES adjoint solver (ode_sundials uses ode_bdf), so that fix is covered by Stan Math's own tests only."
+        },
+        {
+          "base": "b0760bd4e88bf0e91d76e4c545781f4484b32236",
+          "tests": [
+            ".github/workflows/main.yaml"
+          ],
+          "result": "passed",
+          "detail": "actionlint 1.7.12 passes the final workflow. All five native jobs compute cache identity from HEAD:stan and HEAD:math; the consumed top-level math tree is cached. Math 8223d30 was reported published and validated by its owner with 17 focused tests. No BridgeStan native rebuild or numerical run was performed for this pin."
         }
       ]
     },
@@ -172,8 +187,8 @@
     {
       "id": "dogfood-source-download",
       "role": "shared",
-      "title": "Download the dogfood source, not upstream's release",
-      "summary": "Dogfood only, never sent upstream. Without $BRIDGESTAN, BridgeStan.jl compiles against the source it downloads for its version, which upstream takes from its release tarball, so the dogfood Julia package built every model without this branch's changes and release_memory refused those models. This branch pins its source in julia/dogfood_source.toml (the dogfood commit and the stan and math submodule commits it pins) and downloads GitHub's archives of them to ~/.bridgestan/bridgestan-<version>-dogfood-<commit>, so a consumer takes the line with a [sources] entry for the Julia package alone. $BRIDGESTAN still overrides it.",
+      "title": "Download the pinned fork source in Julia, Python and R",
+      "summary": "Dogfood only, never sent upstream as a fork-routing change. Julia, Python and R without $BRIDGESTAN now download the exact fork source and its Stan/Math gitlinks into a commit-keyed source home. One Julia TOML pin generates package-local Python JSON and R DCF records. Python and R stage all three archives privately before renaming a complete install, and clean up failures. Python requires 3.12 for explicit tar data filtering. Julia remains compatible with 1.10. Rust optional downloading still uses the upstream release. $BRIDGESTAN overrides remain unchanged.",
       "repairs": [],
       "upstream_refs": [],
       "fix": {
@@ -199,11 +214,27 @@
             "original": [
               "7523e54e2fa8ac3f2c971d92f1222cebabcedbf5"
             ]
+          },
+          {
+            "sha": "9f9d2600d83dc802c84dc79adda9e8c9ad3eb717",
+            "title": "Deliver pinned fork source to Python and R and track Math in native caches",
+            "original": [
+              "9f9d2600d83dc802c84dc79adda9e8c9ad3eb717"
+            ]
+          },
+          {
+            "sha": "b0760bd4e88bf0e91d76e4c545781f4484b32236",
+            "title": "Pin Julia, Python and R downloads to the focused source-delivery candidate",
+            "original": [
+              "b0760bd4e88bf0e91d76e4c545781f4484b32236"
+            ]
           }
         ],
-        "why_together": "The first commit adds the pin, the download, the pin's test and the documentation, and changes only julia/, so the source it pins (its parent) is the package's. Each later commit only rewrites the pin to the commit before it, after something outside julia/ changed."
+        "why_together": "The initial Julia source pin and later pin updates deliver matching fork source. The focused source-delivery change extends this to Python and R, isolates downloader tests, verifies all non-pin files match the source commit, and is followed by a commit touching only the three pin records."
       },
-      "depends_on": [],
+      "depends_on": [
+        "stan-math-dogfood"
+      ],
       "requires": [],
       "validation": [
         {
@@ -226,6 +257,30 @@
           ],
           "result": "passed",
           "detail": "5 of 5 passed for the pin to ca7edab1fec5d030ad1dfd57ca751e6a6b224c5f with Stan a6806ef8477a7b5f65b27449ec33528c162bc024 and Stan Math 7aaf2f59b613fa573eabacf4e662171f34c55200. The download code is unchanged since the ea96587 run above; GitHub serves the archive of the new pin only once that commit is published."
+        },
+        {
+          "base": "b0760bd4e88bf0e91d76e4c545781f4484b32236",
+          "julia": "1.10.12",
+          "tests": [
+            "python/test/test_download.py",
+            "python/test/test_model_lifecycle.py",
+            "R/tests/testthat/test_download.R",
+            "julia/test/util_tests.jl",
+            "julia/test/dogfood_source_tests.jl",
+            "tools/update_dogfood_source.py --check"
+          ],
+          "result": "passed",
+          "detail": "Final focused tree: Python 3.15.2 13/13 tests; R isolated download tests 14 assertions; Julia 1.10.12 downloader 10/10 and source pin 5/5. Tests use private homes and tiny archive fixtures, covering exact pins, caching, failed-download cleanup, existing-install preservation and Python traversal rejection. R package install succeeds and contains the exact source pin. No tests remove a real shared source cache."
+        },
+        {
+          "base": "b0760bd4e88bf0e91d76e4c545781f4484b32236",
+          "tests": [
+            "published source archive download and one-model compilation",
+            "macOS and Windows downloader checks",
+            "Python 3.12 runtime checks"
+          ],
+          "result": "not-run",
+          "detail": "The new source commit is not published yet, so live GitHub download/compilation acceptance remains pending after publication. No new native model was built, and no numerical run, macOS/Windows run or Python 3.12 runtime test was performed. Python 3.15 checks and fixture archives do not establish those results."
         }
       ]
     },
