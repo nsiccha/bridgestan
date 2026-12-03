@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "b0760bd4e88bf0e91d76e4c545781f4484b32236"
+    "sha": "2386171749a07ad47481b8990785860b00df98f7"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-12-02T14:46:15Z",
+  "prepared_at": "2026-12-03T04:06:11Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
@@ -99,7 +99,7 @@
       "id": "autodiff-memory-release",
       "role": "fix",
       "title": "Hand a thread's autodiff memory back to the operating system",
-      "summary": "Stan Math empties a thread's autodiff memory after each calculation but keeps all of it, so a long-lived thread holds the memory of the largest gradient it has computed with a model library for as long as it lives. Destroying the model returns none of it. The C function bs_release_memory() hands the calling thread's memory back to the system (keeping it reserved for the next calculation), and the Julia function release_memory(model) does so on every Julia thread.",
+      "summary": "Stan Math empties a thread's autodiff memory after each calculation but keeps all of it, so a long-lived thread holds the memory of the largest gradient it has computed with a model library for as long as it lives. Destroying the model returns none of it. The C function bs_release_memory() hands the calling thread's memory back to the system (keeping it reserved for the next calculation), and the Julia function release_memory(model) does so on every Julia thread. When several native releases fail, the Julia wrapper frees each error string on its originating thread before reporting the first failure, so later threads do not leak their messages.",
       "repairs": [],
       "upstream_refs": [
         {
@@ -116,9 +116,23 @@
             "original": [
               "41c34fcfc2750c3b8884bc1690024473b49f4fcc"
             ]
+          },
+          {
+            "sha": "c61c2c9279b0cd2e95c3a2b925e46e30d6513efa",
+            "title": "Free each thread\u2019s release-memory error before reporting failure",
+            "original": [
+              "f9aae3331c7776c6942e9016a1f0b8b623d3518c"
+            ]
+          },
+          {
+            "sha": "c8406db46e8445752bd20c7296d2ed2c42403359",
+            "title": "Allow cleanup regression checks with one Julia thread",
+            "original": [
+              "c8406db46e8445752bd20c7296d2ed2c42403359"
+            ]
           }
         ],
-        "why_together": "One commit: the C function, the Julia wrapper, the test model and the tests. It is based on upstream main, so it applies there unchanged once Stan Math has release_memory()."
+        "why_together": "The C function and Julia wrapper expose the release operation. The later Julia correction closes every per-thread native error before throwing, and its standalone C ABI tests work in single-thread and multithread Julia sessions."
       },
       "depends_on": [
         "stan-math-dogfood",
@@ -181,6 +195,15 @@
           ],
           "result": "not-run",
           "detail": "Not run: macOS, Windows, the Python and R suites, and julia/test/util_tests.jl (it deletes and re-downloads the shared BridgeStan release under ~/.bridgestan on the test host). The commit adds no platform-specific code; the macOS page release itself was checked natively on the Stan Math line."
+        },
+        {
+          "base": "2386171749a07ad47481b8990785860b00df98f7",
+          "julia": "1.10.12",
+          "tests": [
+            "julia/test/release_memory_lifecycle_tests.jl"
+          ],
+          "result": "passed",
+          "detail": "38/38 checks with the default single Julia thread and 38/38 with --threads=2,1. Synthetic C ABI library counts native calls, allocations and frees for status codes 0/1/2 and failures, in threaded and non-threaded modes. Three failing thread calls allocate and free all three error strings. No Stan model rebuild or numerical run."
         }
       ]
     },
@@ -227,6 +250,13 @@
             "title": "Pin Julia, Python and R downloads to the focused source-delivery candidate",
             "original": [
               "b0760bd4e88bf0e91d76e4c545781f4484b32236"
+            ]
+          },
+          {
+            "sha": "2386171749a07ad47481b8990785860b00df98f7",
+            "title": "Pin fork downloads to the consolidated release-memory cleanup",
+            "original": [
+              "2386171749a07ad47481b8990785860b00df98f7"
             ]
           }
         ],
