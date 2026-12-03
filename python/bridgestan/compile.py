@@ -143,6 +143,16 @@ def compile_model(
     return output
 
 
+def tbb_library_path(bridgestan: Union[str, os.PathLike]) -> str:
+    # The fork and upstream source trees place Stan Math differently.
+    root = Path(bridgestan).resolve()
+    for math in (root / "math", root / "stan" / "lib" / "stan_math"):
+        path = math / "lib" / "tbb"
+        if (path / "tbb.dll").is_file():
+            return os.fspath(path)
+    raise FileNotFoundError(f"TBB's DLL was not found in BridgeStan source at '{root}'")
+
+
 def windows_dll_path_setup() -> None:
     """Add tbb.dll to %PATH% on Windows."""
     global WINDOWS_PATH_SET
@@ -155,16 +165,14 @@ def windows_dll_path_setup() -> None:
             os.add_dll_directory(tbb_path)
         except:
             try:
-                tbb_path = os.path.abspath(
-                    os.path.join(get_bridgestan_path(), "math", "lib", "tbb")
-                )
+                tbb_path = tbb_library_path(get_bridgestan_path())
                 os.environ["PATH"] = tbb_path + ";" + os.environ["PATH"]
                 os.add_dll_directory(tbb_path)
                 WINDOWS_PATH_SET = True
-            except:
+            except Exception as exc:
                 warnings.warn(
                     "Unable to set path to TBB's DLL. Loading BridgeStan models may fail. "
-                    f"Tried path '{tbb_path}'",
+                    + str(exc),
                     RuntimeWarning,
                 )
                 WINDOWS_PATH_SET = False

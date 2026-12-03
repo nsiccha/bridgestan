@@ -164,12 +164,26 @@ tbb_found <- function() {
 
 WINDOWS_PATH_SET <- FALSE
 
+tbb_library_path <- function(bridgestan) {
+  # The fork and upstream source trees place Stan Math differently.
+  for (math in c("math", file.path("stan", "lib", "stan_math"))) {
+    path <- file.path(bridgestan, math, "lib", "tbb")
+    if (file_test("-f", file.path(path, "tbb.dll"))) {
+      return(path)
+    }
+  }
+  NULL
+}
+
 windows_dll_path_setup <- function() {
   if (.Platform$OS.type == "windows" && !WINDOWS_PATH_SET) {
     if (tbb_found()) {
       assign("WINDOWS_PATH_SET", TRUE, envir = .GlobalEnv)
     } else {
-      tbb_path <- file.path(get_bridgestan_path(), "math", "lib", "tbb")
+      tbb_path <- tbb_library_path(get_bridgestan_path())
+      if (is.null(tbb_path)) {
+        return(invisible(NULL))
+      }
       Sys.setenv(PATH = paste(tbb_path, Sys.getenv("PATH"), sep = ";"))
       assign("WINDOWS_PATH_SET", tbb_found(), envir = .GlobalEnv)
     }

@@ -132,14 +132,24 @@ function tbb_found()
     return true
 end
 
+function tbb_library_path(bridgestan::AbstractString)
+    # The fork and upstream source trees place Stan Math differently.
+    for math in ("math", joinpath("stan", "lib", "stan_math"))
+        path = joinpath(bridgestan, math, "lib", "tbb")
+        isfile(joinpath(path, "tbb.dll")) && return path
+    end
+    return nothing
+end
+
 function windows_dll_path_setup()
     if Sys.iswindows() && !(WINDOWS_PATH_SET[])
         if tbb_found()
             WINDOWS_PATH_SET[] = true
         else
             # add TBB to %PATH%
-            ENV["PATH"] =
-                joinpath(get_bridgestan_path(), "math", "lib", "tbb") * ";" * ENV["PATH"]
+            path = tbb_library_path(get_bridgestan_path())
+            path === nothing && return nothing
+            ENV["PATH"] = path * ";" * ENV["PATH"]
             WINDOWS_PATH_SET[] = tbb_found()
         end
     end
