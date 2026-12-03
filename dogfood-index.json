@@ -10,7 +10,7 @@
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-12-03T12:40:00Z",
+  "prepared_at": "2026-12-03T12:50:00Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
@@ -502,7 +502,7 @@
             "bridgestan.compile_model() and StanModel.output_metadata() from the installed wheel"
           ],
           "result": "passed",
-          "detail": "A wheel built from the pin commit and installed outside the checkout downloaded its three pinned archives (21140 files) and compiled two models there. Both libraries export bs_output_metadata; matrix[N, 0] reported rows 2 and 3 for N=2 and N=3; model_info() reported BridgeStan 2.9.1 and Stan 2.40.1. The archives were git archive output of the three pinned commits served from a local HTTP server, because those commits were not published yet. A download from GitHub has to be repeated after publication."
+          "detail": "A wheel built from the pin commit and installed outside the checkout downloaded its three pinned archives (21140 files) and compiled two models there. Both libraries export bs_output_metadata; matrix[N, 0] reported rows 2 and 3 for N=2 and N=3; model_info() reported BridgeStan 2.9.1 and Stan 2.40.1. The archives were git archive output of the three pinned commits served from a local HTTP server, because the BridgeStan commit was not published yet. The archive GitHub serves for the pinned Stan commit was fetched afterwards and matches the rehearsed one in all 665 entries. The BridgeStan archive itself can only be downloaded from GitHub after publication."
         }
       ]
     }
