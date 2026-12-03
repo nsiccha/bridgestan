@@ -3,7 +3,7 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "2386171749a07ad47481b8990785860b00df98f7"
+    "sha": "f3f355c4cf93a36c5720e1d3e99943186c06f8a6"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
@@ -197,13 +197,13 @@
           "detail": "Not run: macOS, Windows, the Python and R suites, and julia/test/util_tests.jl (it deletes and re-downloads the shared BridgeStan release under ~/.bridgestan on the test host). The commit adds no platform-specific code; the macOS page release itself was checked natively on the Stan Math line."
         },
         {
-          "base": "2386171749a07ad47481b8990785860b00df98f7",
+          "base": "f3f355c4cf93a36c5720e1d3e99943186c06f8a6",
           "julia": "1.10.12",
           "tests": [
             "julia/test/release_memory_lifecycle_tests.jl"
           ],
           "result": "passed",
-          "detail": "38/38 checks with the default single Julia thread and 38/38 with --threads=2,1. Synthetic C ABI library counts native calls, allocations and frees for status codes 0/1/2 and failures, in threaded and non-threaded modes. Three failing thread calls allocate and free all three error strings. No Stan model rebuild or numerical run."
+          "detail": "38/38 checks with the default single Julia thread and 38/38 with --threads=2,1. Synthetic C ABI library counts native calls, allocations and frees for status codes 0/1/2 and failures, in threaded and non-threaded modes. Three failing thread calls allocate and free all three error strings. No Stan model rebuild or numerical run. The final inherited guard formatting is whitespace-only."
         }
       ]
     },
@@ -253,10 +253,10 @@
             ]
           },
           {
-            "sha": "2386171749a07ad47481b8990785860b00df98f7",
-            "title": "Pin fork downloads to the consolidated release-memory cleanup",
+            "sha": "f3f355c4cf93a36c5720e1d3e99943186c06f8a6",
+            "title": "Refresh source pins after the formatting check",
             "original": [
-              "2386171749a07ad47481b8990785860b00df98f7"
+              "f3f355c4cf93a36c5720e1d3e99943186c06f8a6"
             ]
           }
         ],
