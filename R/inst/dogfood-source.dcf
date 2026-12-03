@@ -1,11 +1,11 @@
 Path: .
 Repo: https://github.com/nsiccha/bridgestan
-Commit: 617c16036848232b47054b323dbd49a415f5e43e
+Commit: 925ad9ecd589b25f7a1b10ae96b1fab6dc973ecf
 
 Path: math
 Repo: https://github.com/nsiccha/math
 Commit: 8223d306f45d6af8e03de74af37ef5fff6d20e2a
 
 Path: stan
-Repo: https://github.com/stan-dev/stan
-Commit: a6806ef8477a7b5f65b27449ec33528c162bc024
+Repo: https://github.com/nsiccha/stan
+Commit: ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26
