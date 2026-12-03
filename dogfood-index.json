@@ -3,20 +3,20 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "f3f355c4cf93a36c5720e1d3e99943186c06f8a6"
+    "sha": "361a8f9b38b6c316446a26832bfbfb15da157ef1"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-12-03T04:06:11Z",
+  "prepared_at": "2026-12-03T05:52:51Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
       "role": "shared",
       "title": "Build against the Stan Math dogfood line",
-      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(). Stan stays at the commit upstream pins. The Windows TBB fallback paths in the wrappers and CI follow it to math/lib/tbb. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
+      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(). Stan stays at the commit upstream pins. The Windows TBB fallback paths in the wrappers follow the selected source: math/lib/tbb in the fork or stan/lib/stan_math/lib/tbb in upstream, while an existing DLL path keeps precedence. CI uses the fork layout. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
       "repairs": [],
       "upstream_refs": [],
       "fix": {
@@ -412,6 +412,53 @@
           ],
           "result": "passed",
           "detail": "Python 9 lifecycle/ABI tests plus 2 transform tests; Julia 11 assertions on 1.10.12; R 7 assertions. Candidate function signatures unchanged. Tests used existing native models except R setup rebuilt one simplex fixture. Fork application checked by three-way patch; no full fork rebuild. Shared-host 5x10000-call timing: median unconstrain time +13% Julia and +22% Python; noisy, not a performance-preservation claim."
+        }
+      ]
+    },
+    {
+      "id": "windows-source-layout",
+      "role": "fix",
+      "title": "Locate Windows TBB in the explicitly selected source tree",
+      "summary": "The fork changed wrapper DLL discovery to assume its top-level Math tree. An explicit BRIDGESTAN override to upstream source therefore kept selecting a nonexistent fork path. Julia, Python and R now look for an actual tbb.dll in the selected tree at the maintained fork or upstream location, with fork precedence when both exist. Existing DLL paths remain authoritative, including external Math/TBB locations configured by callers. Missing bundled DLLs leave PATH unchanged; Python retains its warning. This does not infer a past arbitrary MATH build argument or change the downloader.",
+      "repairs": [],
+      "upstream_refs": [],
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "27f5e289b7373e964d41d10f1543c2a52e341296",
+            "title": "Find Windows TBB in the selected BridgeStan source layout",
+            "original": [
+              "27f5e289b7373e964d41d10f1543c2a52e341296"
+            ]
+          },
+          {
+            "sha": "361a8f9b38b6c316446a26832bfbfb15da157ef1",
+            "title": "Pin all clients to the Windows source-layout correction",
+            "original": [
+              "361a8f9b38b6c316446a26832bfbfb15da157ef1"
+            ]
+          }
+        ],
+        "why_together": "The wrapper correction and focused fixtures are followed by generated package-local pins to deliver that same source."
+      },
+      "depends_on": [
+        "stan-math-dogfood"
+      ],
+      "requires": [],
+      "validation": [
+        {
+          "base": "f3f355c4cf93a36c5720e1d3e99943186c06f8a6",
+          "julia": "1.10.12",
+          "tests": [
+            "python/test/test_windows_path.py",
+            "julia/test/windows_path_tests.jl",
+            "R/tests/testthat/test_windows_path.R",
+            "julia/test/dogfood_source_tests.jl",
+            "tools/update_dogfood_source.py --check"
+          ],
+          "result": "passed",
+          "detail": "Python 3.14.4: 7 tests; Julia 1.10.12: 14 path assertions and 5 source-pin assertions; R: 14 path assertions. Fixtures cover fork/upstream trees, both trees present, existing custom DLL PATH, absent DLLs, and explicit source preservation. The unchanged predecessor passes the Python fork-layout control but fails the upstream-layout regression. Windows OS/DLL discovery is mocked on Linux; no actual native Windows/macOS check, Stan/model rebuild, fit, numerical run or performance measurement."
         }
       ]
     }
