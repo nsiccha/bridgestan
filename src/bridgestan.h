@@ -97,6 +97,40 @@ BS_PUBLIC const char* bs_name(const bs_model* m);
 BS_PUBLIC const char* bs_model_info(const bs_model* m);
 
 /**
+ * Return the constrained output declarations of this bound model as UTF-8 JSON.
+ *
+ * The envelope has format "bridgestan-output-metadata/1" and an "outputs"
+ * array in declaration order. Each output has "name", "block" (parameters,
+ * transformed_parameters or generated_quantities), and a recursive "type".
+ * Type names are int, real, complex, vector, complex_vector, matrix,
+ * complex_matrix, array and tuple. Vectors have "length"; matrices have
+ * "rows" and "cols"; arrays have "length" and "element_type"; tuples have
+ * "num_elements" and ordered "element_types". All sizes/counts are
+ * nonnegative JSON integers. Row vectors use vector; constrained matrices
+ * report their full value shape. Empty containers retain their element type.
+ *
+ * Includes every declaration, including empty outputs. Uses the same model
+ * instance's data and transformed-data state (including constructor RNG),
+ * without executing log density, derivatives, transformed parameters or
+ * generated quantities. This is physical value shape, not ragged grouping.
+ *
+ * @param[in] m non-null pointer to model structure
+ * @param[out] metadata non-null address receiving a newly allocated string.
+ * Set to null on failure. Each successful call has independent ownership;
+ * the string remains valid after model destruction. Free it with
+ * bs_free_output_metadata(). Do not pass an address owning an unfreed string.
+ * @param[out] error_msg optional address receiving an allocated error on
+ * failure (free with bs_free_error_msg()), or null on success. Must be distinct
+ * from metadata. Missing model capability and unsupported metadata are errors.
+ * @return 0 on success; -2 on domain error; -1 on other errors
+ */
+BS_PUBLIC int bs_output_metadata(const bs_model* m, char** metadata,
+                                 char** error_msg);
+
+/** Free a string returned by bs_output_metadata(). Null is allowed. */
+BS_PUBLIC void bs_free_output_metadata(char* metadata);
+
+/**
  * Return a comma-separated sequence of indexed parameter names,
  * including the transformed parameters and/or generated quantities
  * as specified.

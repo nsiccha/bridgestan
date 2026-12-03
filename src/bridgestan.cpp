@@ -27,6 +27,25 @@ const char* bs_name(const bs_model* m) { return m->name(); }
 
 const char* bs_model_info(const bs_model* m) { return m->model_info(); }
 
+int bs_output_metadata(const bs_model* m, char** metadata, char** error_msg) {
+  if (metadata)
+    *metadata = nullptr;
+  if (error_msg)
+    *error_msg = nullptr;
+  return handle_errors("output_metadata", error_msg, [&]() {
+    if (!m || !metadata)
+      throw std::invalid_argument("model and metadata must not be null");
+    auto result = m->output_metadata();
+    char* owned = strdup(result.c_str());
+    if (!owned)
+      throw std::bad_alloc();
+    *metadata = owned;
+    return 0;
+  });
+}
+
+void bs_free_output_metadata(char* metadata) { free(metadata); }
+
 const char* bs_param_names(const bs_model* m, bool include_tp,
                            bool include_gq) {
   return m->param_names(include_tp, include_gq);

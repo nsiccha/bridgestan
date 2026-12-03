@@ -100,9 +100,18 @@ TEST_MODEL_LIBS = $(join $(addprefix $(BS_ROOT)/test_models/, $(TEST_MODEL_NAMES
 .PHONY: test_models
 test_models: $(TEST_MODEL_LIBS)
 
+# Structural metadata validation does not compile or evaluate a Stan model.
+.PHONY: test_output_metadata
+test_output_metadata: test/output_metadata_test
+	./test/output_metadata_test
+
+test/output_metadata_test: test/output_metadata_test.cpp $(SRC)output_metadata.hpp
+	$(CXX) -std=c++17 -I$(SRC) -I$(RAPIDJSON) $< -o $@
+
 .PHONY: clean
 clean:
 	$(RM) $(SRC)/*.o
+	$(RM) test/output_metadata_test
 	$(RM) test_models/**/*.so
 	$(RM) $(join $(addprefix $(BS_ROOT)/test_models/, $(TEST_MODEL_NAMES)), $(addsuffix .hpp, $(addprefix /, $(TEST_MODEL_NAMES))))
 	$(RM) bin/stanc$(EXE)

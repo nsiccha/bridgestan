@@ -18,4 +18,5 @@ higher-level languages and apply them to arbitrary Stan models, such as those in
 
    getting-started
    languages
+   output-metadata
    internals

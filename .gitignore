@@ -9,6 +9,8 @@
 c-example/example
 c-example/example_static
 c-example/example_runtime
+test/output_metadata_test
+.venv
 *.exe
 make/local
 compile_commands.json

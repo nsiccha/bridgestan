@@ -12,6 +12,11 @@ from numpy.ctypeslib import ndpointer
 
 from .__version import __version_info__
 from .compile import compile_model, windows_dll_path_setup
+from .metadata import (
+    OutputMetadataError,
+    OutputMetadataUnavailableError,
+    decode_output_metadata,
+)
 from .util import validate_readable
 
 
@@ -378,6 +383,59 @@ class StanModel:
             ctypes.c_int.in_dll(self.stanlib, "bs_minor_version").value,
             ctypes.c_int.in_dll(self.stanlib, "bs_patch_version").value,
         )
+
+    def output_metadata(self) -> dict[str, Any]:
+        """Return this instance's constrained output declarations as decoded JSON.
+
+        The envelope has ``format="bridgestan-output-metadata/1"`` and an
+        ``outputs`` list, including parameters, transformed parameters and
+        generated quantities, even when they have no expanded coordinates.
+        Each output has ``name``, ``block`` and recursive ``type`` metadata.
+        Arrays retain ``length`` and ``element_type`` even at length zero;
+        tuples retain ordered ``element_types`` and integer ``num_elements``.
+        Vectors have ``length`` and matrices have ``rows``/``cols``. Sizes are
+        nonnegative integers describing constrained values.
+
+        Dimensions come from this model's data and transformed data, including
+        its constructor seed. The query executes no density, derivatives,
+        transformed parameters or generated quantities. Query once per bound
+        instance; never reuse the result solely by program identity. Each call
+        returns a fresh Python object and releases its native allocation.
+
+        :raises OutputMetadataUnavailableError: The library lacks this API.
+            Recompile with a source distribution providing the capability.
+        :raises OutputMetadataSchemaError: Invalid JSON or unsupported format.
+        :raises OutputMetadataError: The native metadata query failed.
+        """
+        try:
+            query = self.stanlib.bs_output_metadata
+            free = self.stanlib.bs_free_output_metadata
+        except AttributeError as error:
+            raise OutputMetadataUnavailableError(
+                "The compiled model lacks output metadata support; "
+                "recompile with a BridgeStan source distribution providing this API"
+            ) from error
+        query.restype = ctypes.c_int
+        query.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p),
+            star_star_char,
+        ]
+        free.restype = None
+        free.argtypes = [ctypes.c_void_p]
+        result = ctypes.c_void_p()
+        error = ctypes.c_char_p()
+        try:
+            if query(self.model, ctypes.byref(result), ctypes.byref(error)):
+                raise OutputMetadataError(
+                    str(self._handle_error(error, "bs_output_metadata"))
+                )
+            if not result.value:
+                raise OutputMetadataError("bs_output_metadata returned a null result")
+            return decode_output_metadata(ctypes.string_at(result))
+        finally:
+            if result.value:
+                free(result)
 
     def param_num(self, *, include_tp: bool = False, include_gq: bool = False) -> int:
         """

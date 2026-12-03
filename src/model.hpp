@@ -27,6 +27,7 @@
 #include <type_traits>
 
 #include "util.hpp"
+#include "output_metadata.hpp"
 #include "version.hpp"
 
 // whenever we are doing autodiff in a threaded context, we need to
@@ -98,6 +99,12 @@ inline model_ptr model_from_data(const char* data, unsigned int seed) {
  */
 class bs_model {
  public:
+  /** Return constrained output metadata from this data-bound model instance. */
+  std::string output_metadata() const {
+    return bridgestan::output_metadata::encode(
+        model_->get_constrained_sizedtypes());
+  }
+
   /**
    * Construct a model and random number generator with cached
    * parameter numbers and names.
