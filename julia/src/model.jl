@@ -843,24 +843,24 @@ function release_memory(sm::StanModel)
     end
     outcomes = if occursin("STAN_THREADS=true", model_info(sm))
         threads = 1:(Threads.nthreads(:interactive)+Threads.nthreads(:default))
-        tasks =
-            [_on_thread(() -> _release_memory_here(release), tid) for tid in threads]
+        tasks = [
+            _on_thread(() -> _release_memory_here(sm.lib, release), tid) for tid in threads
+        ]
         # Wait for every thread before reporting any error.
         [fetch(task) for task in tasks]
     else
-        [_release_memory_here(release)]
+        [_release_memory_here(sm.lib, release)]
     end
     _trim_freed_memory()
-    return [_release_outcome(sm.lib, rc, err) for (rc, err) in outcomes]
+    for outcome in outcomes
+        outcome isa Exception && throw(outcome)
+    end
+    return Symbol[outcome for outcome in outcomes]
 end
 
-function _release_memory_here(release::Ptr{Nothing})
+function _release_memory_here(lib::Ptr{Nothing}, release::Ptr{Nothing})
     err = Ref{Cstring}()
     rc = @ccall $release(err::Ref{Cstring})::Cint
-    return (rc, err)
-end
-
-function _release_outcome(lib::Ptr{Nothing}, rc::Cint, err::Ref{Cstring})
     if rc == 0
         return :released
     elseif rc == 1
@@ -868,7 +868,9 @@ function _release_outcome(lib::Ptr{Nothing}, rc::Cint, err::Ref{Cstring})
     elseif rc == 2
         return :busy
     end
-    error(handle_error(lib, err, "release_memory"))
+    # Free each thread's native error before handing its result to the caller.
+    # Throwing here would stop fetching the other threads' results too early.
+    return ErrorException(handle_error(lib, err, "release_memory"))
 end
 
 # Run `f()` on Julia thread `tid` (as Base's `@threads :static` pins its tasks).
