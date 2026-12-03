@@ -363,7 +363,9 @@ This is the inverse of [`param_constrain!`](@ref).
 function param_unconstrain!(sm::StanModel, theta::Vector{Float64}, out::Vector{Float64})
     if length(theta) != param_num(sm)
         throw(
-            DimensionMismatch("theta must be same size as number of constrained parameters"),
+            DimensionMismatch(
+                "theta must be same size as number of constrained parameters",
+            ),
         )
     elseif length(out) != sm.param_unc_num
         throw(
