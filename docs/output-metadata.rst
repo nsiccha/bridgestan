@@ -10,6 +10,17 @@ symbols to an existing library. The fork's package-local source pins select
 the corresponding native sources; an explicit ``BRIDGESTAN`` override must
 provide the same capability.
 
+The boundary is two virtual methods on ``stan::model::model_base``,
+``get_constrained_sizedtypes()`` and ``get_unconstrained_sizedtypes()``.
+Upstream Stan does not declare them yet
+(`stan-dev/stan#3175 <https://github.com/stan-dev/stan/issues/3175>`__), so
+this fork's ``stan`` submodule follows the ``dogfood`` branch of
+`nsiccha/stan <https://github.com/nsiccha/stan>`__, which adds them to Stan
+2.40.0 and reports Stan 2.40.1 in ``model_info()``. A source tree with
+upstream's Stan fails to compile ``src/bridgestan.cpp``. A model class that
+does not implement the method, such as a hand-written one, still compiles;
+querying it returns status -1 with a message naming the unsupported method.
+
 Construction still validates data and executes transformed data normally.
 Querying metadata executes no log density, derivative, transformed-parameter
 or generated-quantity code. Sizes include constructor seed effects. Query
