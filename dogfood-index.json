@@ -3,20 +3,20 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "361a8f9b38b6c316446a26832bfbfb15da157ef1"
+    "sha": "d77bc8a04c16ece4dd397190a130ad4a9a96a85e"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-12-03T05:52:51Z",
+  "prepared_at": "2026-12-10T22:29:03Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
       "role": "shared",
       "title": "Build against the Stan Math dogfood line",
-      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(). Stan stays at the commit upstream pins. The Windows TBB fallback paths in the wrappers follow the selected source: math/lib/tbb in the fork or stan/lib/stan_math/lib/tbb in upstream, while an existing DLL path keeps precedence. CI uses the fork layout. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
+      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(). Stan follows nsiccha/stan dogfood at ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26 for the model_base sized-type methods required by output-shape-metadata. The Windows TBB fallback paths in the wrappers follow the selected source: math/lib/tbb in the fork or stan/lib/stan_math/lib/tbb in upstream, while an existing DLL path keeps precedence. CI uses the fork layout. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
       "repairs": [],
       "upstream_refs": [],
       "fix": {
@@ -258,6 +258,20 @@
             "original": [
               "f3f355c4cf93a36c5720e1d3e99943186c06f8a6"
             ]
+          },
+          {
+            "sha": "5fdcc821bcc60d29a214d04564332ff18d8bf364",
+            "title": "Pin Julia, Python and R downloads to the output-metadata source",
+            "original": [
+              "5fdcc821bcc60d29a214d04564332ff18d8bf364"
+            ]
+          },
+          {
+            "sha": "d77bc8a04c16ece4dd397190a130ad4a9a96a85e",
+            "title": "Pin clients to combined metadata and Windows source fixes",
+            "original": [
+              "d77bc8a04c16ece4dd397190a130ad4a9a96a85e"
+            ]
           }
         ],
         "why_together": "The initial Julia source pin and later pin updates deliver matching fork source. The focused source-delivery change extends this to Python and R, isolates downloader tests, verifies all non-pin files match the source commit, and is followed by a commit touching only the three pin records."
@@ -459,6 +473,94 @@
           ],
           "result": "passed",
           "detail": "Python 3.14.4: 7 tests; Julia 1.10.12: 14 path assertions and 5 source-pin assertions; R: 14 path assertions. Fixtures cover fork/upstream trees, both trees present, existing custom DLL PATH, absent DLLs, and explicit source preservation. The unchanged predecessor passes the Python fork-layout control but fails the upstream-layout regression. Windows OS/DLL discovery is mocked on Linux; no actual native Windows/macOS check, Stan/model rebuild, fit, numerical run or performance measurement."
+        }
+      ]
+    },
+    {
+      "id": "output-shape-metadata",
+      "role": "fix",
+      "title": "Report the declared shape of every output of a bound model, including empty ones",
+      "summary": "An output with a zero-length axis has no entry in bs_param_names, so a caller cannot learn that it exists or what shape it has, and tuple structure has to be parsed back out of names. bs_output_metadata() (C) and StanModel.output_metadata() (Python) return stanc's sized-type tree of the bound model instance as versioned JSON: matrix[N, 0] reports rows N and cols 0. The query runs no density, derivative, transformed-parameter or generated-quantity code.",
+      "repairs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/roualdes/bridgestan/issues/278",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/stan-dev/stan/issues/3175",
+          "relation": "related"
+        }
+      ],
+      "draft": {
+        "title": "Report declared shapes of all outputs, including empty ones, from stanc's sized-type JSON",
+        "body": "#278 asked how to learn about variables that have no entry in `bs_param_names`. The answer there was that BridgeStan could expose stanc's `get_constrained_sizedtypes()` once Stan declares it on `model_base` (stan-dev/stan#3175). We needed this, so there is now a working implementation on a fork. I would like to know whether you want it here, and in what shape.\n\n### Use case\n\nA service keeps one compiled model and binds new data for each request, then rebuilds the declared containers from BridgeStan's flat output. For `matrix[N, 0] grid` there are no names and no values, so `N` cannot be recovered. The same holds for an empty array of tuples, and tuple structure otherwise has to be parsed back out of the names.\n\n### What the fork adds\n\n```c\nint bs_output_metadata(const bs_model* m, char** metadata, char** error_msg);\nvoid bs_free_output_metadata(char* metadata);\n```\n\nand `StanModel.output_metadata()` in Python, which returns the decoded JSON. For\n\n```stan\ndata {\n  int<lower=0> N;\n}\nparameters {\n  matrix[N, 0] grid;\n  tuple(vector[2], real) pair;\n}\n```\n\nbound with `N = 3`, `param_names()` is `pair:1.1`, `pair:1.2`, `pair:2`, and the new call returns\n\n```json\n{\"format\":\"bridgestan-output-metadata/1\",\"outputs\":[{\"name\":\"grid\",\"type\":{\"name\":\"matrix\",\"rows\":3,\"cols\":0},\"block\":\"parameters\"},{\"name\":\"pair\",\"type\":{\"name\":\"tuple\",\"num_elements\":2,\"element_types\":[{\"name\":\"vector\",\"length\":2},{\"name\":\"real\"}]},\"block\":\"parameters\"}]}\n```\n\nThe tree is stanc's JSON for that model instance, so sizes follow its data and transformed data. The call runs no log density, gradient, transformed-parameter or generated-quantity code. BridgeStan checks the structure, turns stanc's string `num_elements` into an integer and adds the `format` field.\n\n- API, validator, tests and docs: https://github.com/nsiccha/bridgestan/commit/3d98d083520ee494a2f8a05d3132d6fa3d311592\n- Description of the JSON: https://github.com/nsiccha/bridgestan/blob/5fdcc821bcc60d29a214d04564332ff18d8bf364/docs/output-metadata.rst\n- The two virtual methods it needs on `stan::model::model_base`: https://github.com/nsiccha/stan/commit/ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26\n\n### Questions\n\n1. Would you take a pull request once Stan declares the methods? If you would rather not wait for Stan, a small function compiled into each model's translation unit could call the generated method on the concrete model class instead. We have not built that variant.\n2. Should the result be stanc's JSON as it is, or a versioned envelope like the one above?\n3. The fork returns a caller-owned string with its own free function, because the call fails for a model class that lacks the method. Would you prefer a `const char*` cached in the model, like `bs_param_names`?\n4. Is `get_unconstrained_sizedtypes()` wanted as well? The fork has C and Python only; Julia, R and Rust would follow whatever you choose.\n\nThe code was written by AI coding agents (OpenAI Codex and Claude Code), and so was this text (Claude Code). The example output is copied from a run of the fork built with stanc3 v2.40.0.\n",
+        "prepared_at": "2026-12-03T12:40:00Z"
+      },
+      "fix": {
+        "branch": "dogfood",
+        "commits": [
+          {
+            "sha": "3d98d083520ee494a2f8a05d3132d6fa3d311592",
+            "title": "Add instance-bound output metadata API and acceptance fixtures",
+            "original": [
+              "3d98d083520ee494a2f8a05d3132d6fa3d311592"
+            ]
+          },
+          {
+            "sha": "925ad9ecd589b25f7a1b10ae96b1fab6dc973ecf",
+            "title": "Follow the Stan fork that declares the sized-type model methods",
+            "original": [
+              "925ad9ecd589b25f7a1b10ae96b1fab6dc973ecf"
+            ]
+          }
+        ],
+        "why_together": "The first commit adds the C and Python API, the JSON validator, tests and documentation. Its src/model.hpp calls get_constrained_sizedtypes() through stan::model::model_base, so it compiles only after the second commit moves the stan submodule to the fork that declares that method."
+      },
+      "depends_on": [],
+      "requires": [
+        {
+          "name": "stan::model::model_base sized-type methods",
+          "repo": "nsiccha/stan",
+          "sha": "ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26",
+          "why": "bs_output_metadata() calls get_constrained_sizedtypes() through model_base. Upstream Stan does not declare it there (stan-dev/stan#3175)."
+        }
+      ],
+      "validation": [
+        {
+          "base": "f3f355c4cf93a36c5720e1d3e99943186c06f8a6",
+          "native_build": "BridgeStan 925ad9ecd589b25f7a1b10ae96b1fab6dc973ecf with Stan ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26 (nsiccha/stan) and Stan Math 8223d306f45d6af8e03de74af37ef5fff6d20e2a (nsiccha/math), stanc3 v2.40.0, Linux x86_64, GCC 15.2.0, O=0, with TBB and SUNDIALS libraries from an earlier default build of the same Stan Math",
+          "tests": [
+            "make test_output_metadata",
+            "python/test/test_output_metadata.py",
+            "python/test/test_model_lifecycle.py",
+            "python/test/test_download.py",
+            "python/test/test_stanmodel.py (13 tests on 7 existing models)"
+          ],
+          "result": "passed",
+          "detail": "The C schema check passed. 29 Python tests passed: 16 for output metadata against the compiled fixture (matrix[N, 0] with N=2 and N=3, a size derived in transformed data, a zero outer axis, nested tuples and arrays of tuples including length zero, constrained and complex types, constructor seed, two simultaneous bindings, C ownership and errors, missing symbols), 9 lifecycle and 4 download tests. The fixture's model, transformed-parameter and generated-quantity blocks reject unconditionally, and no metadata query reached them. Seven existing test models rebuilt against the same Stan passed their 13 selected tests. A generated model class with both sized-type methods removed still linked; its query returned -1 with the message 'get_constrained_sizedtypes() is not supported by this model'. No sampling, Julia, R, Rust, Windows or macOS run is claimed."
+        },
+        {
+          "base": "f3f355c4cf93a36c5720e1d3e99943186c06f8a6",
+          "native_build": "The source the installed bridgestan 2.9.1 wheel selects with BRIDGESTAN unset: BridgeStan 925ad9ecd589b25f7a1b10ae96b1fab6dc973ecf with Stan ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26 (nsiccha/stan) and Stan Math 8223d306f45d6af8e03de74af37ef5fff6d20e2a (nsiccha/math), stanc3 v2.40.0, Linux x86_64, GCC 15.2.0, default flags, TBB and SUNDIALS built in that tree",
+          "tests": [
+            "bridgestan.compile_model() and StanModel.output_metadata() from the installed wheel"
+          ],
+          "result": "passed",
+          "detail": "A wheel built from the pin commit and installed outside the checkout downloaded its three pinned archives (21140 files) and compiled two models there. Both libraries export bs_output_metadata; matrix[N, 0] reported rows 2 and 3 for N=2 and N=3; model_info() reported BridgeStan 2.9.1 and Stan 2.40.1. The archives were git archive output of the three pinned commits served from a local HTTP server, because the BridgeStan commit was not published yet. The archive GitHub serves for the pinned Stan commit was fetched afterwards and matches the rehearsed one in all 665 entries. The BridgeStan archive itself can only be downloaded from GitHub after publication."
+        },
+        {
+          "base": "361a8f9b38b6c316446a26832bfbfb15da157ef1",
+          "native_build": "BridgeStan d77bc8a04c16ece4dd397190a130ad4a9a96a85e; metadata C/C++ and Stan/Math trees byte-identical to the previously verified 5fdcc821bcc60d29a214d04564332ff18d8bf364; existing Linux fixture binary reused. Source snapshot af37191b83613d12707b9c26b24b809b3be1639e includes the Windows source-layout correction.",
+          "tests": [
+            "test/output_metadata_test",
+            "python/test/test_output_metadata.py",
+            "python/test/test_model_lifecycle.py",
+            "python/test/test_download.py",
+            "python/test/test_windows_path.py"
+          ],
+          "result": "passed",
+          "detail": "Native schema checks and all 36 Python tests passed on 2026-12-10. This combines the approved metadata and Windows fixes; generated source pins now identify their combined source. No native Windows execution or new model compilation is claimed."
         }
       ]
     }
