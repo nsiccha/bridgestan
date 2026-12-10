@@ -1,4 +1,5 @@
 include("compile_tests.jl")
+include("windows_path_tests.jl")
 include("model_tests.jl")
 include("release_memory_lifecycle_tests.jl")
 include("util_tests.jl")
