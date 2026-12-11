@@ -99,6 +99,7 @@ param_num
 param_unc_num
 param_names
 param_unc_names
+output_metadata
 log_density_gradient!
 log_density_hessian!
 log_density_hessian_vector_product!

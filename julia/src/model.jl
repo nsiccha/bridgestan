@@ -252,6 +252,78 @@ function param_unc_names(sm::StanModel)
 end
 
 """
+    output_metadata(sm) -> String
+
+Return the declared type and size of every parameter, transformed parameter and
+generated quantity of `sm`, as JSON text in BridgeStan's
+`bridgestan-output-metadata/1` format. Parse it with any JSON package.
+
+The text is `{"format":"bridgestan-output-metadata/1","outputs":[...]}`. The
+`outputs` list every declared output in declaration order, including empty ones
+that have no entry in [`param_names`](@ref), such as a `matrix[N, 0]`. Each has a
+`name`, a `block` (`parameters`, `transformed_parameters` or
+`generated_quantities`) and a recursive `type`: for example
+`{"name":"matrix","rows":2,"cols":0}`, or an `array` with a `length` and an
+`element_type`. `docs/output-metadata.rst` in the BridgeStan sources describes
+the format in full.
+
+The sizes are those of this instance: they come from the data and seed `sm` was
+constructed with, through its transformed data. Nothing else of the model runs:
+no log density, transformed parameters or generated quantities. Query each
+instance; another instance of the same model can have other sizes.
+
+The model library must be compiled from a BridgeStan source that provides
+`bs_output_metadata` (the nsiccha/bridgestan fork, from its 2.9.1); for an older
+library `output_metadata` throws an error naming the missing C function. A failed
+query throws BridgeStan's message as an `ErrorException`, or a
+[`StanDomainError`](@ref) for a Stan domain error. Metadata in a format other than
+`bridgestan-output-metadata/1` is an error too.
+"""
+function output_metadata(sm::StanModel)
+    return _output_metadata(sm.lib, sm.stanmodel)
+end
+
+# bs_output_metadata writes this envelope with a compact JSON writer, so a
+# supported result starts with exactly these bytes.
+const OUTPUT_METADATA_PREFIX = "{\"format\":\"bridgestan-output-metadata/1\",\"outputs\":["
+
+function _output_metadata(lib::Ptr{Nothing}, stanmodel::Ptr{StanModelStruct})
+    query = dlsym(lib, :bs_output_metadata; throw_error = false)
+    free = dlsym(lib, :bs_free_output_metadata; throw_error = false)
+    if query === nothing || free === nothing
+        absent = String[]
+        query === nothing && push!(absent, "bs_output_metadata")
+        free === nothing && push!(absent, "bs_free_output_metadata")
+        error(
+            "output_metadata: the model library has no $(join(absent, " or ")); " *
+            "compile it again with a BridgeStan source that provides output metadata.",
+        )
+    end
+    out = Ref{Cstring}(C_NULL)
+    err = Ref{Cstring}(C_NULL)
+    rc = @ccall $query(
+        stanmodel::Ptr{StanModelStruct},
+        out::Ref{Cstring},
+        err::Ref{Cstring},
+    )::Cint
+    try
+        rc == 0 || throw(stan_error(lib, err, rc, "output_metadata"))
+        out[] == C_NULL && error("output_metadata: bs_output_metadata returned no result.")
+        metadata = unsafe_string(out[])
+        if !startswith(metadata, OUTPUT_METADATA_PREFIX)
+            error(
+                "output_metadata: unsupported metadata format; expected " *
+                "bridgestan-output-metadata/1, got: $(first(metadata, 80))",
+            )
+        end
+        return metadata
+    finally
+        # Each successful query owns a separate allocation; a failed one sets none.
+        out[] == C_NULL || @ccall $free(out[]::Cstring)::Cvoid
+    end
+end
+
+"""
     param_constrain!(sm, theta_unc, out; include_tp=false, include_gq=false, rng=nothing)
 
 Returns a vector constrained parameters given unconstrained parameters.

@@ -1,12 +1,13 @@
 Request-bound output metadata
 =============================
 
-``StanModel.output_metadata()`` (Python) and ``bs_output_metadata()`` (C)
-describe constrained values using the **same native model instance** that
-executes a request. Introduced in this fork's BridgeStan 2.9.1, the capability
-requires both the Python package and a rebuilt model library using the supplied
-Stan model-base boundary. Installing a new Python wrapper alone does not add
-symbols to an existing library. The fork's package-local source pins select
+``StanModel.output_metadata()`` (Python), ``output_metadata(sm)`` (Julia) and
+``bs_output_metadata()`` (C) describe constrained values using the **same
+native model instance** that executes a request. Introduced in this fork's
+BridgeStan 2.9.1 (the Julia function in 2.9.2), the capability requires both
+the language package and a rebuilt model library using the supplied Stan
+model-base boundary. Installing a new wrapper alone does not add symbols to an
+existing library. The fork's package-local source pins select
 the corresponding native sources; an explicit ``BRIDGESTAN`` override must
 provide the same capability.
 
@@ -110,15 +111,26 @@ fall back to expanded names or dimensions from an earlier binding. A version
 number alone is insufficient to identify a downstream fork's capabilities;
 the loaded symbols and versioned envelope are checked at the point of use.
 
+Julia's ``output_metadata(sm)`` returns the JSON text as a ``String``, which
+the caller parses with any JSON package; BridgeStan.jl has no JSON
+dependency. It copies and frees the native string, and checks that the text
+starts with the ``bridgestan-output-metadata/1`` envelope. It throws an
+``ErrorException`` naming the missing C function when a library lacks either
+symbol, BridgeStan's message as an ``ErrorException`` (or a
+``StanDomainError`` for status -2) when the query fails, and an
+``ErrorException`` for any other envelope.
+
 Verification
 ------------
 
 ``make test_output_metadata`` tests native schema validation. Build
 ``test_models/output_metadata/output_metadata_model.so`` using the supported
 source tree, then run ``python/test/test_output_metadata.py`` with pytest and
-``PYTHONPATH=python``. This fixture has unconditional rejections in its model,
-transformed-parameter and generated-quantity blocks: its metadata acceptance
-queries never execute them. It covers changing request and transformed-data
-sizes, empty axes, recursive tuples, constrained matrices, complex values,
-constructor seeds, simultaneous bindings, C ownership, and Python decoding
-and missing-capability errors. No fit or sampling is required.
+``PYTHONPATH=python``, and ``julia/test/output_metadata_tests.jl`` with
+``BRIDGESTAN`` set to that source tree. This fixture has unconditional
+rejections in its model, transformed-parameter and generated-quantity blocks:
+its metadata acceptance queries never execute them. It covers changing request
+and transformed-data sizes, empty axes, recursive tuples, constrained
+matrices, complex values, constructor seeds, simultaneous bindings, C
+ownership, Python decoding, and the Python and Julia missing-capability and
+query errors. No fit or sampling is required.

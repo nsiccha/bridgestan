@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.9.2
+
+- Add `output_metadata(sm)` to BridgeStan.jl, the Julia counterpart of
+  Python's `StanModel.output_metadata()`. It returns the
+  `bridgestan-output-metadata/1` JSON text of a bound model as a `String`,
+  frees the native allocation, throws BridgeStan's error message on failure,
+  and names the missing C function when the model library predates the
+  capability. The other language packages and the native version move to
+  2.9.2 with it; the C API is unchanged.
+
 ## 2.9.1
 
 - Add `bs_output_metadata()` and `bs_free_output_metadata()` in C and
