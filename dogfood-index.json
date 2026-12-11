@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "d77bc8a04c16ece4dd397190a130ad4a9a96a85e"
+    "sha": "3a68c2496c89800202f26c1167f9114774fa3623"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
   },
-  "prepared_at": "2026-12-10T22:29:03Z",
+  "prepared_at": "2026-12-11T00:18:04Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
@@ -272,6 +272,13 @@
             "original": [
               "d77bc8a04c16ece4dd397190a130ad4a9a96a85e"
             ]
+          },
+          {
+            "sha": "3a68c2496c89800202f26c1167f9114774fa3623",
+            "title": "Pin clients to the Julia output_metadata source",
+            "original": [
+              "3a68c2496c89800202f26c1167f9114774fa3623"
+            ]
           }
         ],
         "why_together": "The initial Julia source pin and later pin updates deliver matching fork source. The focused source-delivery change extends this to Python and R, isolates downloader tests, verifies all non-pin files match the source commit, and is followed by a commit touching only the three pin records."
@@ -480,7 +487,7 @@
       "id": "output-shape-metadata",
       "role": "fix",
       "title": "Report the declared shape of every output of a bound model, including empty ones",
-      "summary": "An output with a zero-length axis has no entry in bs_param_names, so a caller cannot learn that it exists or what shape it has, and tuple structure has to be parsed back out of names. bs_output_metadata() (C) and StanModel.output_metadata() (Python) return stanc's sized-type tree of the bound model instance as versioned JSON: matrix[N, 0] reports rows N and cols 0. The query runs no density, derivative, transformed-parameter or generated-quantity code.",
+      "summary": "An output with a zero-length axis has no entry in bs_param_names, so a caller cannot learn that it exists or what shape it has, and tuple structure has to be parsed back out of names. bs_output_metadata() (C), StanModel.output_metadata() (Python) and, since 2.9.2, output_metadata(sm) (Julia, as JSON text) return stanc's sized-type tree of the bound model instance as versioned JSON: matrix[N, 0] reports rows N and cols 0. The query runs no density, derivative, transformed-parameter or generated-quantity code.",
       "repairs": [],
       "upstream_refs": [
         {
@@ -513,9 +520,16 @@
             "original": [
               "925ad9ecd589b25f7a1b10ae96b1fab6dc973ecf"
             ]
+          },
+          {
+            "sha": "f5b041b87737dc525ee83e0153d594436e2fae76",
+            "title": "Add output_metadata(sm) to BridgeStan.jl",
+            "original": [
+              "f5b041b87737dc525ee83e0153d594436e2fae76"
+            ]
           }
         ],
-        "why_together": "The first commit adds the C and Python API, the JSON validator, tests and documentation. Its src/model.hpp calls get_constrained_sizedtypes() through stan::model::model_base, so it compiles only after the second commit moves the stan submodule to the fork that declares that method."
+        "why_together": "The first commit adds the C and Python API, the JSON validator, tests and documentation. Its src/model.hpp calls get_constrained_sizedtypes() through stan::model::model_base, so it compiles only after the second commit moves the stan submodule to the fork that declares that method. The third commit adds the Julia function over the same C API, so Julia callers need not ccall the symbols through StanModel's internal fields."
       },
       "depends_on": [],
       "requires": [
@@ -561,6 +575,17 @@
           ],
           "result": "passed",
           "detail": "Native schema checks and all 36 Python tests passed on 2026-12-10. This combines the approved metadata and Windows fixes; generated source pins now identify their combined source. No native Windows execution or new model compilation is claimed."
+        },
+        {
+          "base": "d77bc8a04c16ece4dd397190a130ad4a9a96a85e",
+          "native_build": "BridgeStan f5b041b87737dc525ee83e0153d594436e2fae76 (2.9.2) with Stan ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26 (nsiccha/stan) and Stan Math 8223d306f45d6af8e03de74af37ef5fff6d20e2a (nsiccha/math), stanc3 v2.40.0, Linux x86_64, STAN_THREADS=true, O=0, test_models/output_metadata built in that tree",
+          "tests": [
+            "julia/test/output_metadata_tests.jl",
+            "julia/test/dogfood_source_tests.jl",
+            "JuliaFormatter 2.14.12 format check of julia/"
+          ],
+          "result": "passed",
+          "detail": "Julia 1.10.12 with 2 threads: 24 assertions passed. Two instances (N=2 and N=3) queried at once on two threads report matrix[N, 0] as N rows and 0 columns, the transformed-data size, empty and nested arrays and tuples, in declaration order and with their blocks; the fixture's rejecting blocks never ran. A null model surfaces BridgeStan's error message, and a library without the symbols (libopenlibm) names both missing functions. The text equals, byte for byte, what a direct ccall of bs_output_metadata returns for the same instance. The pin test passed 5/5 on 3a68c2496c89. No Python, R, Rust, Windows or macOS run is claimed; the native API is unchanged apart from the version number."
         }
       ]
     }
