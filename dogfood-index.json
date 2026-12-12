@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "7d5d620b68a444dc0128a215584d8282a06c8813"
+    "sha": "d2c7932abca1d4340a544b39a8fcf706e24d9171"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "19965a0e0425f3e4d3cbade0f59158fe69415205"
   },
-  "prepared_at": "2026-12-12T12:56:17Z",
+  "prepared_at": "2026-12-12T15:39:45Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
@@ -313,6 +313,13 @@
             "original": [
               "7d5d620b68a444dc0128a215584d8282a06c8813"
             ]
+          },
+          {
+            "sha": "d2c7932abca1d4340a544b39a8fcf706e24d9171",
+            "title": "Pin Julia, Python and R downloads to the 2.9.3 metadata fixes",
+            "original": [
+              "d2c7932abca1d4340a544b39a8fcf706e24d9171"
+            ]
           }
         ],
         "why_together": "The initial Julia source pin and later pin updates deliver matching fork source. The focused source-delivery change extends this to Python and R, isolates downloader tests, verifies all non-pin files match the source commit, and is followed by a commit touching only the three pin records.",
@@ -388,6 +395,18 @@
           "result": "passed",
           "detail": "On Linux at 7d5d620, the three generated pins agree on source 627b9a3, Stan ddf3ab9 and Stan Math 48f5650. Python 3.12 passed 36 tests, R passed all 3 download scenarios and Julia passed 91 assertions. The tests use isolated download fixtures. The Python and Julia output metadata tests use the freshly compiled native fixture.",
           "julia": "1.10.12"
+        },
+        {
+          "base": "7d5d620b68a444dc0128a215584d8282a06c8813",
+          "tests": [
+            "tools/update_dogfood_source.py --check",
+            "julia/test/dogfood_source_tests.jl",
+            "julia/test/util_tests.jl",
+            "python/test/test_download.py",
+            "R/tests/testthat/test_download.R"
+          ],
+          "result": "passed",
+          "detail": "2.9.3 at d2c7932abca1d4340a544b39a8fcf706e24d9171 selects 0f6fe82614e814f0297c30be72930220d7b68ee5 in all three clients. Only the pin records changed in the follow-up commit. Five Julia pin checks and ten isolated download checks, four Python tests and all three R downloader cases passed on Linux with local archives."
         }
       ]
     },
@@ -546,7 +565,7 @@
       "id": "output-shape-metadata",
       "role": "fix",
       "title": "Report the declared shape of every output of a bound model, including empty ones",
-      "summary": "An output with a zero-length axis has no entry in bs_param_names, so a caller cannot learn that it exists or what shape it has, and tuple structure has to be parsed back out of names. bs_output_metadata() (C), StanModel.output_metadata() (Python) and, since 2.9.2, output_metadata(sm) (Julia, as JSON text) return stanc's sized-type tree of the bound model instance as versioned JSON: matrix[N, 0] reports rows N and cols 0. The query runs no density, derivative, transformed-parameter or generated-quantity code.",
+      "summary": "An output with a zero-length axis has no entry in bs_param_names, so a caller cannot learn that it exists or what shape it has, and tuple structure has to be parsed back out of names. bs_output_metadata() (C), StanModel.output_metadata() (Python) and, since 2.9.2, output_metadata(sm) (Julia, as JSON text) return stanc's sized-type tree of the bound model instance as versioned JSON: matrix[N, 0] reports rows N and cols 0. The query runs no density, derivative, transformed-parameter or generated-quantity code. Since 2.9.3 the native producer rejects duplicate keys, and Julia keeps the model alive while querying it and validates the JSON envelope without changing the returned text.",
       "repairs": [],
       "upstream_refs": [
         {
@@ -586,9 +605,16 @@
             "original": [
               "f5b041b87737dc525ee83e0153d594436e2fae76"
             ]
+          },
+          {
+            "sha": "0f6fe82614e814f0297c30be72930220d7b68ee5",
+            "title": "Keep Julia models alive and validate output metadata before returning it",
+            "original": [
+              "0f6fe82614e814f0297c30be72930220d7b68ee5"
+            ]
           }
         ],
-        "why_together": "The first commit adds the C and Python API, the JSON validator, tests and documentation. Its src/model.hpp calls get_constrained_sizedtypes() through stan::model::model_base, so it compiles only after the second commit moves the stan submodule to the fork that declares that method. The third commit adds the Julia function over the same C API, so Julia callers need not ccall the symbols through StanModel's internal fields."
+        "why_together": "The first commit adds the C and Python API, the JSON validator, tests and documentation. Its src/model.hpp calls get_constrained_sizedtypes() through stan::model::model_base, so it compiles only after the second commit moves the stan submodule to the fork that declares that method. The third commit adds the Julia function over the same C API, so Julia callers need not ccall the symbols through StanModel's internal fields. The fourth commit protects the Julia model during collection and ensures that consumers receive the same shapes the native validator checked."
       },
       "depends_on": [],
       "requires": [
@@ -645,6 +671,20 @@
           ],
           "result": "passed",
           "detail": "Julia 1.10.12 with 2 threads: 24 assertions passed. Two instances (N=2 and N=3) queried at once on two threads report matrix[N, 0] as N rows and 0 columns, the transformed-data size, empty and nested arrays and tuples, in declaration order and with their blocks; the fixture's rejecting blocks never ran. A null model surfaces BridgeStan's error message, and a library without the symbols (libopenlibm) names both missing functions. The text equals, byte for byte, what a direct ccall of bs_output_metadata returns for the same instance. The pin test passed 5/5 on 3a68c2496c89. No Python, R, Rust, Windows or macOS run is claimed; the native API is unchanged apart from the version number."
+        },
+        {
+          "base": "7d5d620b68a444dc0128a215584d8282a06c8813",
+          "native_build": "BridgeStan 2.9.3 at 0f6fe82614e814f0297c30be72930220d7b68ee5 on Linux x86_64 with Stan ddf3ab9 and Stan Math 48f5650, stanc3 v2.40.0, STAN_THREADS=true and O=0. Built the output_metadata test model from source.",
+          "tests": [
+            "make test_output_metadata",
+            "julia/test/output_metadata_tests.jl",
+            "julia/test/output_metadata_lifecycle_tests.jl",
+            "julia/test/release_memory_lifecycle_tests.jl",
+            "python/test/test_output_metadata.py",
+            "python/test/test_model_lifecycle.py"
+          ],
+          "result": "passed",
+          "detail": "Julia 1.10.12 with two threads passed 24 model checks, 38 metadata lifetime and response checks and 38 release-memory checks. Python 3.14.4 passed 20 metadata and 9 model lifecycle tests. For the same data and seed, Julia preserved all 1653 bytes returned by C and the Python dictionary matched all 15 outputs. A separate compiled model double with the native encoder and C query rejected five ambiguous declarations, including both orders of conflicting lengths. C returned -1 and a null result. Python raised OutputMetadataError and freed each error exactly once. Two valid controls passed, including a zero length with an extension field."
         }
       ]
     }
