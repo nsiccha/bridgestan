@@ -3,20 +3,20 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "3a68c2496c89800202f26c1167f9114774fa3623"
+    "sha": "7d5d620b68a444dc0128a215584d8282a06c8813"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
-    "sha": "e65d2ca111b8137b67f38cdd986beb04f729c61a"
+    "sha": "19965a0e0425f3e4d3cbade0f59158fe69415205"
   },
-  "prepared_at": "2026-12-11T00:18:04Z",
+  "prepared_at": "2026-12-12T12:56:17Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
       "role": "shared",
       "title": "Build against the Stan Math dogfood line",
-      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(). Stan follows nsiccha/stan dogfood at ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26 for the model_base sized-type methods required by output-shape-metadata. The Windows TBB fallback paths in the wrappers follow the selected source: math/lib/tbb in the fork or stan/lib/stan_math/lib/tbb in upstream, while an existing DLL path keeps precedence. CI uses the fork layout. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
+      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(), improved numerical accuracy for large shape parameters and the HMM underflow repair. Stan follows nsiccha/stan dogfood at ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26 for the model_base sized-type methods required by output-shape-metadata. The Windows TBB fallback paths in the wrappers follow the selected source: math/lib/tbb in the fork or stan/lib/stan_math/lib/tbb in upstream, while an existing DLL path keeps precedence. CI uses the fork layout. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
       "repairs": [],
       "upstream_refs": [],
       "fix": {
@@ -42,6 +42,13 @@
             "original": [
               "9f9d2600d83dc802c84dc79adda9e8c9ad3eb717"
             ]
+          },
+          {
+            "sha": "627b9a39928de9c779d369dd11b915f982fa0a72",
+            "title": "Follow Stan Math dogfood to 48f5650 for large-shape derivatives and HMM stability",
+            "original": [
+              "627b9a39928de9c779d369dd11b915f982fa0a72"
+            ]
           }
         ],
         "why_together": "The initial commit establishes the separate Math submodule and native paths. Later commits follow the maintained Math fork; the source-delivery update also makes all native CI caches depend on both actual gitlinks."
@@ -51,7 +58,7 @@
         {
           "name": "Stan Math dogfood",
           "repo": "nsiccha/math",
-          "sha": "8223d306f45d6af8e03de74af37ef5fff6d20e2a",
+          "sha": "48f565054e2800157c1929d95e5beced3b13781a",
           "why": "The Stan Math commit the math submodule pins."
         }
       ],
@@ -92,6 +99,26 @@
           ],
           "result": "passed",
           "detail": "actionlint 1.7.12 passes the final workflow. All five native jobs compute cache identity from HEAD:stan and HEAD:math; the consumed top-level math tree is cached. Math 8223d30 was reported published and validated by its owner with 17 focused tests. No BridgeStan native rebuild or numerical run was performed for this pin."
+        },
+        {
+          "base": "19965a0e0425f3e4d3cbade0f59158fe69415205",
+          "native_build": "BridgeStan 7d5d620b68a444dc0128a215584d8282a06c8813, Stan ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26, Stan Math 48f565054e2800157c1929d95e5beced3b13781a. Linux x86_64, GCC 13.3.0, stanc3 v2.40.0, STAN_THREADS=true, O=0.",
+          "tests": [
+            "make test_output_metadata",
+            "rust/tests/model.rs with approx 0.7.0 and --skip hessian",
+            "Manual C API check of the negative binomial log density and derivative with respect to log(phi)"
+          ],
+          "result": "passed",
+          "detail": "Built stdnormal, bernoulli, throw_data, gaussian, output_metadata and a negative binomial fixture. The metadata schema passed. Rust passed 6 tests with one ignored and two Hessian tests filtered out. For n=7, mu=4 and phi in {3, 1e14, 1e16}, neg_binomial_2, neg_binomial_2_log and neg_binomial_2_log_glm matched a 70-digit finite-product calculation to absolute tolerance 1e-10 in 9 cases. Maximum absolute errors were 5.42e-14 in log density and 1.30e-14 in the gradient. This checks absolute error only. At 1e16 the reference gradient is about -1e-16 and two results round to zero. Three calls to bs_release_memory succeeded."
+        },
+        {
+          "base": "19965a0e0425f3e4d3cbade0f59158fe69415205",
+          "native_build": "BridgeStan 7d5d620, Stan ddf3ab9 and Stan Math 48f5650 with Clang 21.1.8 on Linux x86_64, stanc3 v2.40.0, STAN_THREADS=true, O=0.",
+          "tests": [
+            "Manual Python check of hmm_hidden_state_prob and hmm_marginal, including its gradient"
+          ],
+          "result": "passed",
+          "detail": "Two states with uniform initial and transition probabilities, 1024 observations and log emissions (shift + 0.25, shift). For shifts -1000, 0 and 1000 the posterior at every step agreed with the logistic formula within 1e-10. Against closed forms the maximum absolute errors were 1.17e-10 in log density and 6.74e-10 in its derivative with respect to the first emission offset."
         }
       ]
     },
@@ -121,7 +148,7 @@
             "sha": "c61c2c9279b0cd2e95c3a2b925e46e30d6513efa",
             "title": "Free each thread\u2019s release-memory error before reporting failure",
             "original": [
-              "f9aae3331c7776c6942e9016a1f0b8b623d3518c"
+              "c61c2c9279b0cd2e95c3a2b925e46e30d6513efa"
             ]
           },
           {
@@ -279,9 +306,19 @@
             "original": [
               "3a68c2496c89800202f26c1167f9114774fa3623"
             ]
+          },
+          {
+            "sha": "7d5d620b68a444dc0128a215584d8282a06c8813",
+            "title": "Pin Julia, Python and R downloads to the updated BridgeStan and Stan Math sources",
+            "original": [
+              "7d5d620b68a444dc0128a215584d8282a06c8813"
+            ]
           }
         ],
-        "why_together": "The initial Julia source pin and later pin updates deliver matching fork source. The focused source-delivery change extends this to Python and R, isolates downloader tests, verifies all non-pin files match the source commit, and is followed by a commit touching only the three pin records."
+        "why_together": "The initial Julia source pin and later pin updates deliver matching fork source. The focused source-delivery change extends this to Python and R, isolates downloader tests, verifies all non-pin files match the source commit, and is followed by a commit touching only the three pin records.",
+        "originals": [
+          "2386171749a07ad47481b8990785860b00df98f7"
+        ]
       },
       "depends_on": [
         "stan-math-dogfood"
@@ -332,6 +369,25 @@
           ],
           "result": "not-run",
           "detail": "The new source commit is not published yet, so live GitHub download/compilation acceptance remains pending after publication. No new native model was built, and no numerical run, macOS/Windows run or Python 3.12 runtime test was performed. Python 3.15 checks and fixture archives do not establish those results."
+        },
+        {
+          "base": "19965a0e0425f3e4d3cbade0f59158fe69415205",
+          "tests": [
+            "tools/update_dogfood_source.py --check",
+            "python/test/test_download.py",
+            "python/test/test_model_lifecycle.py",
+            "python/test/test_windows_path.py",
+            "python/test/test_output_metadata.py",
+            "R/tests/testthat/test_download.R",
+            "julia/test/dogfood_source_tests.jl",
+            "julia/test/util_tests.jl",
+            "julia/test/windows_path_tests.jl",
+            "julia/test/release_memory_lifecycle_tests.jl",
+            "julia/test/output_metadata_tests.jl"
+          ],
+          "result": "passed",
+          "detail": "On Linux at 7d5d620, the three generated pins agree on source 627b9a3, Stan ddf3ab9 and Stan Math 48f5650. Python 3.12 passed 36 tests, R passed all 3 download scenarios and Julia passed 91 assertions. The tests use isolated download fixtures. The Python and Julia output metadata tests use the freshly compiled native fixture.",
+          "julia": "1.10.12"
         }
       ]
     },
@@ -406,7 +462,7 @@
             "sha": "d56809afd658718ed4eb3b7091c5125a4aa03421",
             "title": "Validate unconstrain inputs and make wrapper failure cleanup reliable",
             "original": [
-              "8645777a5b13c429eb92dc7a2b6b5442ee728f60"
+              "d56809afd658718ed4eb3b7091c5125a4aa03421"
             ]
           },
           {
@@ -417,7 +473,10 @@
             ]
           }
         ],
-        "why_together": "The wrapper repair and the source-download pin that delivers the same fork snapshot."
+        "why_together": "The wrapper repair and the source-download pin that delivers the same fork snapshot.",
+        "originals": [
+          "617c16036848232b47054b323dbd49a415f5e43e"
+        ]
       },
       "depends_on": [],
       "requires": [],
