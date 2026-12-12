@@ -13,6 +13,7 @@ int main() {
       R"({"name":"int"})",
       R"({"name":"complex"})",
       R"({"name":"vector","length":0})",
+      R"({"name":"vector","length":3,"extension":{"length":2}})",
       R"({"name":"complex_vector","length":2})",
       R"({"name":"matrix","rows":3,"cols":0})",
       R"({"name":"complex_matrix","rows":0,"cols":4})",
@@ -38,6 +39,13 @@ int main() {
       R"({"name":"vector","length":-1})",
       R"({"name":"vector","length":2.0})",
       R"({"name":"vector","length":true})",
+      R"({"name":"vector","length":3,"length":-1})",
+      R"({"name":"vector","length":-1,"length":3})",
+      R"({"name":"real","name":"unknown"})",
+      R"({"name":"real","\u006eame":"real"})",
+      R"({"name":"array","length":0,"element_type":{"name":"real","name":"int"}})",
+      R"({"name":"tuple","num_elements":"1","element_types":[{"name":"real","name":"int"}]})",
+      R"({"name":"int","extension":{"v":1,"v":2}})",
       R"({"name":"matrix","rows":3,"cols":"0"})",
       R"({"name":"array","length":0,"element_type":{"name":"unknown"}})",
       R"({"name":"tuple","num_elements":"2","element_types":[{"name":"real"}]})"};
@@ -55,6 +63,10 @@ int main() {
   rejects("{}");
   rejects(R"([{"name":"x","block":"data","type":{"name":"real"}}])");
   rejects(R"([{"name":"x","block":"parameters"}])");
+  rejects(
+      R"([{"name":"x","name":"y","block":"parameters","type":{"name":"real"}}])");
+  rejects(
+      R"([{"name":"x","block":"parameters","type":{"name":"real"},"type":null}])");
   rejects(
       R"([{"name":"x","block":"parameters","type":{"name":"real"}},{"name":"x","block":"parameters","type":{"name":"real"}}])");
   assert(encode("[]")

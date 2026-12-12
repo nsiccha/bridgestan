@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.9.3
+
+- Keep the Julia model alive throughout `output_metadata(sm)`. Validate the
+  complete JSON envelope with JSON.jl and return the original string, including
+  its whitespace and key order. Truncated and ambiguous results now raise errors.
+- Reject duplicate keys in native output metadata before reporting shapes to
+  callers. Rebuild model libraries to pick up this check. The C API is unchanged.
+
 ## 2.9.2
 
 - Add `output_metadata(sm)` to BridgeStan.jl, the Julia counterpart of

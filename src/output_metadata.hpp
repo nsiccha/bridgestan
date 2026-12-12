@@ -7,6 +7,7 @@
 #include <set>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 
 namespace bridgestan {
 namespace output_metadata {
@@ -14,6 +15,23 @@ namespace output_metadata {
 inline void require(bool valid, const std::string& context) {
   if (!valid)
     throw std::invalid_argument("Unsupported output metadata: " + context);
+}
+
+// RapidJSON looks up the first matching member but serializes every member.
+// Check the entire tree, including extensions, before interpreting any field.
+inline void require_unique_keys(const rapidjson::Value& value) {
+  if (value.IsObject()) {
+    std::set<std::string_view> keys;
+    for (const auto& member : value.GetObject()) {
+      const auto& key = member.name;
+      require(keys.emplace(key.GetString(), key.GetStringLength()).second,
+              "duplicate object key");
+      require_unique_keys(member.value);
+    }
+  } else if (value.IsArray()) {
+    for (const auto& element : value.GetArray())
+      require_unique_keys(element);
+  }
 }
 
 inline std::string string_member(const rapidjson::Value& value,
@@ -70,6 +88,7 @@ inline std::string encode(const std::string& sized_types) {
   outputs.Parse(sized_types.c_str(), sized_types.size());
   require(!outputs.HasParseError() && outputs.IsArray(),
           "expected a JSON array from get_constrained_sizedtypes()");
+  require_unique_keys(outputs);
   std::set<std::string> names;
   for (auto& output : outputs.GetArray()) {
     const auto name = string_member(output, "name");

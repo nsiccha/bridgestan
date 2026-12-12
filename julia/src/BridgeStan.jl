@@ -1,5 +1,7 @@
 module BridgeStan
 
+import JSON
+
 export StanModel,
     name,
     model_info,

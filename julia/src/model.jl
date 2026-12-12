@@ -276,16 +276,33 @@ The model library must be compiled from a BridgeStan source that provides
 `bs_output_metadata` (the nsiccha/bridgestan fork, from its 2.9.1); for an older
 library `output_metadata` throws an error naming the missing C function. A failed
 query throws BridgeStan's message as an `ErrorException`, or a
-[`StanDomainError`](@ref) for a Stan domain error. Metadata in a format other than
-`bridgestan-output-metadata/1` is an error too.
+[`StanDomainError`](@ref) for a Stan domain error. The response must be a complete
+JSON object with format `bridgestan-output-metadata/1` and an `outputs` array.
+Object key order and whitespace are preserved in the returned string.
 """
 function output_metadata(sm::StanModel)
-    return _output_metadata(sm.lib, sm.stanmodel)
+    # The model finalizer owns the native object behind this raw pointer.
+    return GC.@preserve sm _output_metadata(sm.lib, sm.stanmodel)
 end
 
-# bs_output_metadata writes this envelope with a compact JSON writer, so a
-# supported result starts with exactly these bytes.
-const OUTPUT_METADATA_PREFIX = "{\"format\":\"bridgestan-output-metadata/1\",\"outputs\":["
+function check_output_metadata(metadata::String)
+    isvalid(metadata) || error("output_metadata: invalid UTF-8")
+    envelope = try
+        JSON.parse(metadata; duplicate_keys = :error)
+    catch err
+        err isa Union{ArgumentError,JSON.DuplicateKeyError} || rethrow()
+        error("output_metadata: invalid JSON: ", sprint(showerror, err))
+    end
+    if !(envelope isa AbstractDict) ||
+       get(envelope, "format", nothing) != "bridgestan-output-metadata/1"
+        error(
+            "output_metadata: unsupported metadata format, expected bridgestan-output-metadata/1",
+        )
+    end
+    get(envelope, "outputs", nothing) isa AbstractVector ||
+        error("output_metadata: expected an outputs array")
+    return metadata
+end
 
 function _output_metadata(lib::Ptr{Nothing}, stanmodel::Ptr{StanModelStruct})
     query = dlsym(lib, :bs_output_metadata; throw_error = false)
@@ -309,14 +326,7 @@ function _output_metadata(lib::Ptr{Nothing}, stanmodel::Ptr{StanModelStruct})
     try
         rc == 0 || throw(stan_error(lib, err, rc, "output_metadata"))
         out[] == C_NULL && error("output_metadata: bs_output_metadata returned no result.")
-        metadata = unsafe_string(out[])
-        if !startswith(metadata, OUTPUT_METADATA_PREFIX)
-            error(
-                "output_metadata: unsupported metadata format; expected " *
-                "bridgestan-output-metadata/1, got: $(first(metadata, 80))",
-            )
-        end
-        return metadata
+        return check_output_metadata(unsafe_string(out[]))
     finally
         # Each successful query owns a separate allocation; a failed one sets none.
         out[] == C_NULL || @ccall $free(out[]::Cstring)::Cvoid

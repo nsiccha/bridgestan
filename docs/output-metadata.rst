@@ -81,6 +81,9 @@ virtual model boundary. BridgeStan validates its structure and normalizes
 stanc's textual tuple count to an integer. It never interprets Stan source or
 infers dimensions from expanded names. Unsupported types, invalid sizes and
 malformed native metadata produce errors, including inside empty containers.
+Starting with 2.9.3, the native validator rejects repeated keys in any
+object, including nested types and extensions. Rebuild the model library
+to get this check. Unique extension fields are preserved.
 
 Ownership and errors
 --------------------
@@ -111,10 +114,13 @@ fall back to expanded names or dimensions from an earlier binding. A version
 number alone is insufficient to identify a downstream fork's capabilities;
 the loaded symbols and versioned envelope are checked at the point of use.
 
-Julia's ``output_metadata(sm)`` returns the JSON text as a ``String``, which
-the caller parses with any JSON package; BridgeStan.jl has no JSON
-dependency. It copies and frees the native string, and checks that the text
-starts with the ``bridgestan-output-metadata/1`` envelope. It throws an
+Julia's ``output_metadata(sm)`` keeps the model alive through the native call,
+copies the result and frees the native string even if validation fails.
+Since 2.9.3, BridgeStan.jl uses JSON.jl to check for one complete UTF-8 JSON
+object with unique keys, ``format`` equal to ``bridgestan-output-metadata/1``
+and an ``outputs`` array. The native producer checks the individual output
+types. Julia returns the original ``String`` with whitespace and key order
+intact, so the caller can decode it with any JSON package. It throws an
 ``ErrorException`` naming the missing C function when a library lacks either
 symbol, BridgeStan's message as an ``ErrorException`` (or a
 ``StanDomainError`` for status -2) when the query fails, and an
@@ -134,3 +140,7 @@ and transformed-data sizes, empty axes, recursive tuples, constrained
 matrices, complex values, constructor seeds, simultaneous bindings, C
 ownership, Python decoding, and the Python and Julia missing-capability and
 query errors. No fit or sampling is required.
+
+``julia/test/output_metadata_lifecycle_tests.jl`` builds a small test library
+to force garbage collection during a query and count destructor and release
+calls for valid responses, malformed responses and native errors.

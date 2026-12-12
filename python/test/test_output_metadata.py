@@ -183,6 +183,8 @@ def test_missing_capability_is_explicit(symbols):
         b"not json",
         b"[]",
         b"{}",
+        b'{"format":"bridgestan-output-metadata/1","outputs":[',
+        b'{"format":"bridgestan-output-metadata/1","outputs":[]}{}',
         b'{"format":"bridgestan-output-metadata/2","outputs":[]}',
         b'{"format":"bridgestan-output-metadata/1","outputs":{}}',
     ],
@@ -190,6 +192,33 @@ def test_missing_capability_is_explicit(symbols):
 def test_decode_rejects_bad_envelopes(data):
     with pytest.raises(OutputMetadataSchemaError):
         decode_output_metadata(data)
+
+
+def test_decode_accepts_reordered_envelope():
+    data = b' { "outputs" : [], "format" : "bridgestan-output-metadata/1" }\n'
+    assert decode_output_metadata(data) == {
+        "outputs": [],
+        "format": OUTPUT_METADATA_FORMAT,
+    }
+
+
+def test_native_rejection_releases_only_error():
+    message = ctypes.create_string_buffer(b"duplicate object key")
+    lib = Mock()
+
+    def reject(model, result, error):
+        ctypes.cast(result, ctypes.POINTER(ctypes.c_void_p))[0] = None
+        ctypes.cast(error, ctypes.POINTER(ctypes.c_char_p))[0] = ctypes.cast(
+            message, ctypes.c_char_p
+        )
+        return -1
+
+    lib.bs_output_metadata.side_effect = reject
+    model = fake_model(lib)
+    with pytest.raises(OutputMetadataError, match="duplicate object key"):
+        model.output_metadata()
+    model._free_error.assert_called_once()
+    lib.bs_free_output_metadata.assert_not_called()
 
 
 @pytest.mark.parametrize(
