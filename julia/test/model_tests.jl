@@ -293,7 +293,7 @@ end
     scratch_wrong = zeros(10)
     @test_throws DimensionMismatch BridgeStan.param_initialize!(model, rng, scratch_wrong)
 
-    @test_throws ErrorException BridgeStan.param_initialize(
+    @test_throws StanDomainError BridgeStan.param_initialize(
         model,
         rng,
         "{\"sigma\":-1}";
@@ -333,6 +333,59 @@ end
     @test_throw_string "find this text: lpfails" BridgeStan.log_density(model2, y2)
 end
 
+
+@testset "exception class" begin
+    # A std::domain_error (a failed argument check or reject()), which Stan's
+    # samplers treat as rejecting the proposal, throws StanDomainError; any
+    # other exception throws ErrorException. In throw_class, s overflows to
+    # Inf at an unconstrained value of 1000 and gamma_lpdf's check fails,
+    # do_reject = 1 calls reject(), and i = 0 indexes an array out of range.
+    lib = joinpath(
+        BridgeStan.get_bridgestan_path(),
+        "test_models/throw_class/throw_class_model.so",
+    )
+    finite = StanModel(lib, """{"i": 1, "do_reject": 0}""")
+    rejects = StanModel(lib, """{"i": 1, "do_reject": 1}""")
+    bad_index = StanModel(lib, """{"i": 0, "do_reject": 0}""")
+    ok, overflow, v = [0.0], [1000.0], [1.0]
+
+    evaluations = [
+        (sm, q) -> BridgeStan.log_density(sm, q),
+        (sm, q) -> BridgeStan.log_density(sm, q; propto = false, jacobian = false),
+        (sm, q) -> BridgeStan.log_density_gradient(sm, q),
+        (sm, q) -> BridgeStan.log_density_hessian(sm, q),
+        (sm, q) -> BridgeStan.log_density_hessian_vector_product(sm, q, v),
+    ]
+    for f in evaluations
+        @test isfinite(first(f(finite, ok)))
+        @test_throws StanDomainError f(finite, overflow)
+        @test_throws StanDomainError f(rejects, ok)
+        @test_throws ErrorException f(bad_index, ok)
+    end
+
+    # The message is BridgeStan's, unchanged, behind the type's name.
+    e = try
+        BridgeStan.log_density_gradient(finite, overflow)
+    catch e
+        e
+    end
+    @test e isa StanDomainError
+    @test startswith(
+        e.msg,
+        "log_density_gradient() failed with exception: Exception: gamma_lpdf: " *
+        "Random variable is inf, but must be positive finite!",
+    )
+    @test startswith(sprint(showerror, e), "StanDomainError: log_density_gradient()")
+    @test_throw_string "find this text: rejected on purpose" BridgeStan.log_density(
+        rejects,
+        ok,
+    )
+    @test_throw_string "index 0 out of range" BridgeStan.log_density(bad_index, ok)
+
+    # reject() in transformed parameters, through param_constrain.
+    throw_tp = load_test_model("throw_tp", false)
+    @test_throws StanDomainError BridgeStan.param_constrain(throw_tp, ok; include_tp = true)
+end
 
 @testset "threaded model: multi" begin
 

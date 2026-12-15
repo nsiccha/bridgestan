@@ -541,6 +541,33 @@ The StanRNG object created is not thread-safe, one should be created per thread.
 
 <a target='_blank' href='https://github.com/roualdes/bridgestan/blob/main/julia/src/model.jl#L137-L147' class='documenter-source'>source</a><br>
 
+<a id='BridgeStan.StanDomainError' href='#BridgeStan.StanDomainError'>#</a>
+**`BridgeStan.StanDomainError`** &mdash; *Type*.
+
+
+
+```julia
+StanDomainError(msg)
+```
+
+The exception a [`StanModel`](julia.md#BridgeStan.StanModel) method throws when the Stan program raised a `std::domain_error`: a failed argument check (for example a distribution argument that is not finite, or not positive where it must be) or `reject()`. [`param_initialize`](julia.md#BridgeStan.param_initialize) also throws it when no initial value was found.
+
+Stan's own samplers treat exactly this class as rejecting the proposal (its log density is $-\infty$) and stop on every other exception, such as an index out of range or a size mismatch. BridgeStan.jl throws those as `ErrorException`, so a caller can tell the two apart:
+
+```julia
+lp = try
+    log_density(sm, q)
+catch e
+    e isa StanDomainError || rethrow()
+    -Inf
+end
+```
+
+`msg` is BridgeStan's message for the exception, which names the failed check and its location in the Stan program.
+
+
+<a target='_blank' href='https://github.com/roualdes/bridgestan/blob/main/julia/src/model.jl#L794-L818' class='documenter-source'>source</a><br>
+
 
 <a id='Compilation-utilities'></a>
 
