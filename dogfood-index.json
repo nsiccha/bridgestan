@@ -3,14 +3,14 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "d2c7932abca1d4340a544b39a8fcf706e24d9171"
+    "sha": "2dcdc04daecee8da8a666f01aba652e7882ad438"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "19965a0e0425f3e4d3cbade0f59158fe69415205"
   },
-  "prepared_at": "2026-12-12T15:39:45Z",
+  "prepared_at": "2026-12-19T05:05:28Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
@@ -49,6 +49,13 @@
             "original": [
               "627b9a39928de9c779d369dd11b915f982fa0a72"
             ]
+          },
+          {
+            "sha": "bdea3b216c76f0b0880c8f5927b76167b70ad86b",
+            "title": "Follow Stan Math dogfood to 00d8513 for Lyapunov solves and DDE fixes",
+            "original": [
+              "bdea3b216c76f0b0880c8f5927b76167b70ad86b"
+            ]
           }
         ],
         "why_together": "The initial commit establishes the separate Math submodule and native paths. Later commits follow the maintained Math fork; the source-delivery update also makes all native CI caches depend on both actual gitlinks."
@@ -58,7 +65,7 @@
         {
           "name": "Stan Math dogfood",
           "repo": "nsiccha/math",
-          "sha": "48f565054e2800157c1929d95e5beced3b13781a",
+          "sha": "00d8513b89e474af33c419aeedd44ded7c1ff0a9",
           "why": "The Stan Math commit the math submodule pins."
         }
       ],
@@ -119,6 +126,17 @@
           ],
           "result": "passed",
           "detail": "Two states with uniform initial and transition probabilities, 1024 observations and log emissions (shift + 0.25, shift). For shifts -1000, 0 and 1000 the posterior at every step agreed with the logistic formula within 1e-10. Against closed forms the maximum absolute errors were 1.17e-10 in log density and 6.74e-10 in its derivative with respect to the first emission offset."
+        },
+        {
+          "base": "19965a0e0425f3e4d3cbade0f59158fe69415205",
+          "native_build": "BridgeStan 2dcdc04, Stan ddf3ab9 and Stan Math 00d8513 with Clang 21.1.8 on Linux x86_64, stanc3 v2.40.0, STAN_THREADS=true, O=0.",
+          "tests": [
+            "Standard normal density and gradient",
+            "External Stan function calling stan::math::solve_lyapunov",
+            "C++ output metadata schema and Julia and Python output metadata tests"
+          ],
+          "result": "passed",
+          "detail": "Fresh builds. For the scalar equation theta X + X theta = 6, the log density X and its reverse-mode gradient matched 3/theta and -3/theta^2 at -3, -1.5, 0.5 and 2 to relative tolerance 1e-12. Standard normal gave (-2, -2) at 2. The native schema check, 24 Julia assertions and 20 Python tests passed. The DDE changes were not exercised."
         }
       ]
     },
@@ -320,6 +338,13 @@
             "original": [
               "d2c7932abca1d4340a544b39a8fcf706e24d9171"
             ]
+          },
+          {
+            "sha": "2dcdc04daecee8da8a666f01aba652e7882ad438",
+            "title": "Pin Julia, Python and R downloads to the updated BridgeStan and Stan Math sources",
+            "original": [
+              "2dcdc04daecee8da8a666f01aba652e7882ad438"
+            ]
           }
         ],
         "why_together": "The initial Julia source pin and later pin updates deliver matching fork source. The focused source-delivery change extends this to Python and R, isolates downloader tests, verifies all non-pin files match the source commit, and is followed by a commit touching only the three pin records.",
@@ -407,6 +432,18 @@
           ],
           "result": "passed",
           "detail": "2.9.3 at d2c7932abca1d4340a544b39a8fcf706e24d9171 selects 0f6fe82614e814f0297c30be72930220d7b68ee5 in all three clients. Only the pin records changed in the follow-up commit. Five Julia pin checks and ten isolated download checks, four Python tests and all three R downloader cases passed on Linux with local archives."
+        },
+        {
+          "base": "d2c7932abca1d4340a544b39a8fcf706e24d9171",
+          "tests": [
+            "tools/update_dogfood_source.py --check",
+            "julia/test/dogfood_source_tests.jl",
+            "julia/test/util_tests.jl",
+            "python/test/test_download.py",
+            "R/tests/testthat/test_download.R"
+          ],
+          "result": "passed",
+          "detail": "All three clients at 2dcdc04 select source bdea3b2, Stan ddf3ab9 and Stan Math 00d8513. Five pin checks and ten isolated download checks in Julia, four Python tests and three R cases passed on Linux using local archives."
         }
       ]
     },
@@ -416,7 +453,16 @@
       "title": "Tell Stan's rejection (std::domain_error) apart from other exceptions",
       "summary": "Stan raises a std::domain_error for a failed argument check (a distribution argument that is not finite, or not positive where it must be) and for reject(), and its own samplers treat exactly this class as rejecting the proposal: base_hamiltonian.hpp catches only std::domain_error and sets the potential to +inf, while any other exception stops the run. BridgeStan returned -1 for every exception, so a caller could not tell a rejection from an index out of range or a size mismatch without parsing the message. The functions that return a code now return -2 for a std::domain_error and -1 for any other exception, with the same message, and BridgeStan.jl throws the exported StanDomainError for -2 and ErrorException otherwise. A caller that tests for a nonzero code is unchanged.",
       "repairs": [],
-      "upstream_refs": [],
+      "upstream_refs": [
+        {
+          "url": "https://github.com/roualdes/bridgestan/issues/356",
+          "relation": "reports"
+        },
+        {
+          "url": "https://github.com/roualdes/bridgestan/pull/357",
+          "relation": "related"
+        }
+      ],
       "fix": {
         "branch": "dogfood",
         "commits": [
