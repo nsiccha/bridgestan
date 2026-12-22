@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Rust: `download_bridgestan_src()` installs the source commits this fork pins,
+  as the Julia, Python and R packages do, in the directory they share. Since
+  2.9.1 it had asked upstream for a release that does not exist and failed.
+
 ## 2.9.3
 
 - Keep the Julia model alive throughout `output_metadata(sm)`. Validate the
