@@ -285,6 +285,8 @@ function output_metadata(sm::StanModel)
     return GC.@preserve sm _output_metadata(sm.lib, sm.stanmodel)
 end
 
+const OUTPUT_METADATA_FORMAT = "bridgestan-output-metadata/1"
+
 function check_output_metadata(metadata::String)
     isvalid(metadata) || error("output_metadata: invalid UTF-8")
     envelope = try
@@ -294,9 +296,9 @@ function check_output_metadata(metadata::String)
         error("output_metadata: invalid JSON: ", sprint(showerror, err))
     end
     if !(envelope isa AbstractDict) ||
-       get(envelope, "format", nothing) != "bridgestan-output-metadata/1"
+       get(envelope, "format", nothing) != OUTPUT_METADATA_FORMAT
         error(
-            "output_metadata: unsupported metadata format, expected bridgestan-output-metadata/1",
+            "output_metadata: unsupported metadata format, expected $OUTPUT_METADATA_FORMAT",
         )
     end
     get(envelope, "outputs", nothing) isa AbstractVector ||
@@ -304,18 +306,25 @@ function check_output_metadata(metadata::String)
     return metadata
 end
 
+# Look up C functions that a model library compiled from an older or upstream
+# BridgeStan source lacks. The error names every one that `method` misses.
+function optional_functions(lib::Ptr{Nothing}, method::String, symbols::Symbol...)
+    functions = map(symbol -> dlsym(lib, symbol; throw_error = false), symbols)
+    absent = [symbol for (symbol, f) in zip(symbols, functions) if f === nothing]
+    isempty(absent) || error(
+        "$method: the model library has no $(join(absent, " or ")); " *
+        "compile it again with a BridgeStan source that provides $method.",
+    )
+    return functions
+end
+
 function _output_metadata(lib::Ptr{Nothing}, stanmodel::Ptr{StanModelStruct})
-    query = dlsym(lib, :bs_output_metadata; throw_error = false)
-    free = dlsym(lib, :bs_free_output_metadata; throw_error = false)
-    if query === nothing || free === nothing
-        absent = String[]
-        query === nothing && push!(absent, "bs_output_metadata")
-        free === nothing && push!(absent, "bs_free_output_metadata")
-        error(
-            "output_metadata: the model library has no $(join(absent, " or ")); " *
-            "compile it again with a BridgeStan source that provides output metadata.",
-        )
-    end
+    query, free = optional_functions(
+        lib,
+        "output_metadata",
+        :bs_output_metadata,
+        :bs_free_output_metadata,
+    )
     out = Ref{Cstring}(C_NULL)
     err = Ref{Cstring}(C_NULL)
     rc = @ccall $query(
@@ -894,13 +903,14 @@ that this memory holds nothing worth keeping, so the system takes its physical
 memory back now. Nothing is freed: the next calculation uses the same memory
 again, and gives the same results.
 
-In a library compiled with `STAN_THREADS` (BridgeStan's default for Julia), each
-thread has its own autodiff memory, and `release_memory` runs on every Julia
-thread, interactive and default. A thread busy with other work runs it once that
-work yields, so `release_memory` waits for it. The result has one entry for each
-Julia thread, by thread id. Without `STAN_THREADS`, one autodiff memory serves
-the whole process: it is released on the calling thread, which must be the only
-one using the library, and the result has a single entry.
+In a library compiled with `STAN_THREADS`, each thread has its own autodiff
+memory, and `release_memory` runs on every Julia thread, interactive and default.
+A thread busy with other work runs it once that work yields, so `release_memory`
+waits for it. The result has one entry for each Julia thread, by thread id.
+Without `STAN_THREADS`, one autodiff memory serves the whole process: it is
+released on the calling thread, which must be the only one using the library, and
+the result has a single entry. [`compile_model`](@ref) does not turn
+`STAN_THREADS` on by itself; pass it `make_args = ["STAN_THREADS=true"]`.
 
 Each entry is
 - `:released` if the memory was handed back,
@@ -918,13 +928,7 @@ Threads that Julia does not run, such as the worker threads of a model's
 `reduce_sum`, are not reached.
 """
 function release_memory(sm::StanModel)
-    release = dlsym(sm.lib, :bs_release_memory; throw_error = false)
-    if release === nothing
-        error(
-            "release_memory: the model library has no bs_release_memory; " *
-            "compile it again with a BridgeStan that provides it.",
-        )
-    end
+    release = only(optional_functions(sm.lib, "release_memory", :bs_release_memory))
     outcomes = if occursin("STAN_THREADS=true", model_info(sm))
         threads = 1:(Threads.nthreads(:interactive)+Threads.nthreads(:default))
         tasks = [
