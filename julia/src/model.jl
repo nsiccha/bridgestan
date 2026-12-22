@@ -921,8 +921,10 @@ Each entry is
 
 Only the model library of `sm` is affected; all models loaded from the same
 library share its memory. On Linux, `release_memory` then also asks the C library
-to return the memory that calculations have freed (`malloc_trim`). Only Linux and
-macOS support this; elsewhere `release_memory` throws an error.
+to return the memory that calculations have freed (`malloc_trim`). glibc can still
+keep the last blocks that a thread freed, up to a few tens of megabytes for each
+thread, and uses them again. Only Linux and macOS support this; elsewhere
+`release_memory` throws an error.
 
 Threads that Julia does not run, such as the worker threads of a model's
 `reduce_sum`, are not reached.
