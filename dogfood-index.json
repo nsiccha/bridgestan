@@ -3,20 +3,20 @@
   "line": {
     "repo": "nsiccha/bridgestan",
     "ref": "dogfood",
-    "sha": "2dcdc04daecee8da8a666f01aba652e7882ad438"
+    "sha": "d9230b2a26f94ffb12b11f1b6caf30eff4c3d5b3"
   },
   "upstream": {
     "repo": "roualdes/bridgestan",
     "ref": "main",
     "sha": "19965a0e0425f3e4d3cbade0f59158fe69415205"
   },
-  "prepared_at": "2026-12-19T05:05:28Z",
+  "prepared_at": "2026-12-26T05:15:01Z",
   "problems": [
     {
       "id": "stan-math-dogfood",
       "role": "shared",
       "title": "Build against the Stan Math dogfood line",
-      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(), improved numerical accuracy for large shape parameters and the HMM underflow repair. Stan follows nsiccha/stan dogfood at ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26 for the model_base sized-type methods required by output-shape-metadata. The Windows TBB fallback paths in the wrappers follow the selected source: math/lib/tbb in the fork or stan/lib/stan_math/lib/tbb in upstream, while an existing DLL path keeps precedence. CI uses the fork layout. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
+      "summary": "Dogfood only, never sent upstream. BridgeStan takes Stan Math from the stan submodule (stan/lib/stan_math). This branch adds the submodule math at nsiccha/math dogfood instead and makes it the Makefile's default MATH, so every model library carries that line's fixes, including stan::math::release_memory(), improved numerical accuracy for large shape parameters and the HMM underflow repair. Stan follows nsiccha/stan dogfood at bd6c3ddfb576447b719ccc744d283ff453d6a0a3 for the model_base sized-type methods required by output-shape-metadata. The Windows TBB fallback paths in the wrappers follow the selected source: math/lib/tbb in the fork or stan/lib/stan_math/lib/tbb in upstream, while an existing DLL path keeps precedence. CI uses the fork layout. Native CI caches the separately consumed math tree and keys it and model binaries by both Stan and Math gitlinks, so a fork pin change invalidates stale binaries.",
       "repairs": [],
       "upstream_refs": [],
       "fix": {
@@ -55,6 +55,13 @@
             "title": "Follow Stan Math dogfood to 00d8513 for Lyapunov solves and DDE fixes",
             "original": [
               "bdea3b216c76f0b0880c8f5927b76167b70ad86b"
+            ]
+          },
+          {
+            "sha": "edce4e02c41e269a699572e7e3cae0971e0b8193",
+            "title": "Release the pinned Rust downloader in BridgeStan 2.9.4 and follow Stan bd6c3dd",
+            "original": [
+              "edce4e02c41e269a699572e7e3cae0971e0b8193"
             ]
           }
         ],
@@ -137,6 +144,17 @@
           ],
           "result": "passed",
           "detail": "Fresh builds. For the scalar equation theta X + X theta = 6, the log density X and its reverse-mode gradient matched 3/theta and -3/theta^2 at -3, -1.5, 0.5 and 2 to relative tolerance 1e-12. Standard normal gave (-2, -2) at 2. The native schema check, 24 Julia assertions and 20 Python tests passed. The DDE changes were not exercised."
+        },
+        {
+          "base": "2dcdc04daecee8da8a666f01aba652e7882ad438",
+          "native_build": "BridgeStan 2.9.4 at d9230b2 on Linux x86_64 with Stan bd6c3dd, Stan Math 00d8513, Clang, stanc3 v2.40.0, STAN_THREADS=true and O=0.",
+          "tests": [
+            "make test_models test_output_metadata",
+            "julia/test/model_tests.jl",
+            "cargo test --all-features -- --skip model_downloading --test-threads=1"
+          ],
+          "result": "passed",
+          "detail": "All 21 model libraries built from a clean export. The C++ metadata check and Julia model tests passed. Rust passed 26 tests including the doctest. Its live download test needs the source on GitHub and the model compilation test is ignored by default."
         }
       ]
     },
@@ -144,7 +162,7 @@
       "id": "autodiff-memory-release",
       "role": "fix",
       "title": "Hand a thread's autodiff memory back to the operating system",
-      "summary": "Stan Math empties a thread's autodiff memory after each calculation but keeps all of it, so a long-lived thread holds the memory of the largest gradient it has computed with a model library for as long as it lives. Destroying the model returns none of it. The C function bs_release_memory() hands the calling thread's memory back to the system (keeping it reserved for the next calculation), and the Julia function release_memory(model) does so on every Julia thread. When several native releases fail, the Julia wrapper frees each error string on its originating thread before reporting the first failure, so later threads do not leak their messages.",
+      "summary": "Stan Math empties a thread's autodiff memory after each calculation but keeps all of it, so a long-lived thread holds the memory of the largest gradient it has computed with a model library for as long as it lives. Destroying the model returns none of it. The C function bs_release_memory() hands the calling thread's memory back to the system (keeping it reserved for the next calculation), and the Julia function release_memory(model) does so on every Julia thread. When several native releases fail, the Julia wrapper frees each error string on its originating thread before reporting the first failure, so later threads do not leak their messages. Julia's compile_model needs an explicit STAN_THREADS=true for separate thread stacks. On Linux, glibc can retain freed buffers even after a successful release.",
       "repairs": [],
       "upstream_refs": [
         {
@@ -175,9 +193,23 @@
             "original": [
               "c8406db46e8445752bd20c7296d2ed2c42403359"
             ]
+          },
+          {
+            "sha": "eea722352b04776141e2b0c6b86931bee0f0febf",
+            "title": "Share the missing-function check in BridgeStan.jl and correct the STAN_THREADS note",
+            "original": [
+              "eea722352b04776141e2b0c6b86931bee0f0febf"
+            ]
+          },
+          {
+            "sha": "a09b122e625e3e2b8530c995cd60611042e1a05e",
+            "title": "Allow for memory glibc keeps in the release_memory test and docs",
+            "original": [
+              "a09b122e625e3e2b8530c995cd60611042e1a05e"
+            ]
           }
         ],
-        "why_together": "The C function and Julia wrapper expose the release operation. The later Julia correction closes every per-thread native error before throwing, and its standalone C ABI tests work in single-thread and multithread Julia sessions."
+        "why_together": "The C function and Julia wrapper expose the release operation. The later Julia correction closes every per-thread native error before throwing, and its standalone C ABI tests work in single-thread and multithread Julia sessions. The Julia follow-up shares the missing-function check, corrects the threading instructions and accounts for allocator retention in the memory test."
       },
       "depends_on": [
         "stan-math-dogfood",
@@ -249,14 +281,24 @@
           ],
           "result": "passed",
           "detail": "38/38 checks with the default single Julia thread and 38/38 with --threads=2,1. Synthetic C ABI library counts native calls, allocations and frees for status codes 0/1/2 and failures, in threaded and non-threaded modes. Three failing thread calls allocate and free all three error strings. No Stan model rebuild or numerical run. The final inherited guard formatting is whitespace-only."
+        },
+        {
+          "base": "2dcdc04daecee8da8a666f01aba652e7882ad438",
+          "julia": "1.10.12",
+          "tests": [
+            "julia/test/model_tests.jl",
+            "julia/test/release_memory_lifecycle_tests.jl"
+          ],
+          "result": "passed",
+          "detail": "At d9230b2 on Linux with four default threads and one interactive thread, 11 release checks, six checks during a calculation and 38 error ownership checks passed. The resident-memory test allows glibc to retain less than one fifth of the measured increase and checks that the next gradients match."
         }
       ]
     },
     {
       "id": "dogfood-source-download",
       "role": "shared",
-      "title": "Download the pinned fork source in Julia, Python and R",
-      "summary": "Dogfood only, never sent upstream as a fork-routing change. Julia, Python and R without $BRIDGESTAN now download the exact fork source and its Stan/Math gitlinks into a commit-keyed source home. One Julia TOML pin generates package-local Python JSON and R DCF records. Python and R stage all three archives privately before renaming a complete install, and clean up failures. Python requires 3.12 for explicit tar data filtering. Julia remains compatible with 1.10. Rust optional downloading still uses the upstream release. $BRIDGESTAN overrides remain unchanged.",
+      "title": "Download the pinned fork source in Julia, Python, R and Rust",
+      "summary": "The fork has no matching upstream release archive. Julia, Python and R with BRIDGESTAN unset and Rust's optional download_bridgestan_src() install the same pinned BridgeStan, Stan and Stan Math sources in a commit-specific directory. The Julia TOML generates Python JSON and R DCF records. Rust reads the same DCF at compile time. Each client stages the archives before installing the tree. Python requires 3.12 for tar data filtering. Julia supports 1.10.",
       "repairs": [],
       "upstream_refs": [],
       "fix": {
@@ -345,9 +387,30 @@
             "original": [
               "2dcdc04daecee8da8a666f01aba652e7882ad438"
             ]
+          },
+          {
+            "sha": "7282ef5657546b121bc21f526a8001d6e9b5b95f",
+            "title": "Download this fork's pinned source from the Rust crate",
+            "original": [
+              "7282ef5657546b121bc21f526a8001d6e9b5b95f"
+            ]
+          },
+          {
+            "sha": "edce4e02c41e269a699572e7e3cae0971e0b8193",
+            "title": "Release the pinned Rust downloader in BridgeStan 2.9.4 and follow Stan bd6c3dd",
+            "original": [
+              "edce4e02c41e269a699572e7e3cae0971e0b8193"
+            ]
+          },
+          {
+            "sha": "d9230b2a26f94ffb12b11f1b6caf30eff4c3d5b3",
+            "title": "Pin Julia, Python, R and Rust to the BridgeStan 2.9.4 source tree",
+            "original": [
+              "d9230b2a26f94ffb12b11f1b6caf30eff4c3d5b3"
+            ]
           }
         ],
-        "why_together": "The initial Julia source pin and later pin updates deliver matching fork source. The focused source-delivery change extends this to Python and R, isolates downloader tests, verifies all non-pin files match the source commit, and is followed by a commit touching only the three pin records.",
+        "why_together": "The package downloaders must agree on both the source tree and the cache directory. Rust joins the other clients in 2.9.4. Each pin-only commit points to a source commit containing the corresponding code and gitlinks.",
         "originals": [
           "2386171749a07ad47481b8990785860b00df98f7"
         ]
@@ -444,6 +507,21 @@
           ],
           "result": "passed",
           "detail": "All three clients at 2dcdc04 select source bdea3b2, Stan ddf3ab9 and Stan Math 00d8513. Five pin checks and ten isolated download checks in Julia, four Python tests and three R cases passed on Linux using local archives."
+        },
+        {
+          "base": "2dcdc04daecee8da8a666f01aba652e7882ad438",
+          "julia": "1.10.12",
+          "tests": [
+            "tools/update_dogfood_source.py --check",
+            "julia/test/dogfood_source_tests.jl",
+            "julia/test/util_tests.jl",
+            "python/test/test_download.py",
+            "R/tests/testthat/test_download.R",
+            "rust/src/download.rs",
+            "cargo package --list"
+          ],
+          "result": "passed",
+          "detail": "At d9230b2 the four clients select source edce4e0, Stan bd6c3dd and Stan Math 00d8513. Five pin checks, ten Julia download checks, four Python tests, three R cases and four Rust unit tests passed with local fixtures on Linux. The Rust packaging list includes the DCF record."
         }
       ]
     },
@@ -621,6 +699,10 @@
         {
           "url": "https://github.com/stan-dev/stan/issues/3175",
           "relation": "related"
+        },
+        {
+          "url": "https://github.com/stan-dev/stan/pull/3466",
+          "relation": "related"
         }
       ],
       "draft": {
@@ -658,16 +740,23 @@
             "original": [
               "0f6fe82614e814f0297c30be72930220d7b68ee5"
             ]
+          },
+          {
+            "sha": "eea722352b04776141e2b0c6b86931bee0f0febf",
+            "title": "Share the missing-function check in BridgeStan.jl and correct the STAN_THREADS note",
+            "original": [
+              "eea722352b04776141e2b0c6b86931bee0f0febf"
+            ]
           }
         ],
-        "why_together": "The first commit adds the C and Python API, the JSON validator, tests and documentation. Its src/model.hpp calls get_constrained_sizedtypes() through stan::model::model_base, so it compiles only after the second commit moves the stan submodule to the fork that declares that method. The third commit adds the Julia function over the same C API, so Julia callers need not ccall the symbols through StanModel's internal fields. The fourth commit protects the Julia model during collection and ensures that consumers receive the same shapes the native validator checked."
+        "why_together": "The first commit adds the C and Python API, the JSON validator, tests and documentation. Its src/model.hpp calls get_constrained_sizedtypes() through stan::model::model_base, so it compiles only after the second commit moves the stan submodule to the fork that declares that method. The third commit adds the Julia function over the same C API, so Julia callers need not ccall the symbols through StanModel's internal fields. The fourth commit protects the Julia model during collection and ensures that consumers receive the same shapes the native validator checked. The Julia lookup now shares its missing-symbol check with release_memory. The issue draft describes the earlier C and Python implementation."
       },
       "depends_on": [],
       "requires": [
         {
           "name": "stan::model::model_base sized-type methods",
           "repo": "nsiccha/stan",
-          "sha": "ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26",
+          "sha": "bd6c3ddfb576447b719ccc744d283ff453d6a0a3",
           "why": "bs_output_metadata() calls get_constrained_sizedtypes() through model_base. Upstream Stan does not declare it there (stan-dev/stan#3175)."
         }
       ],
@@ -731,6 +820,18 @@
           ],
           "result": "passed",
           "detail": "Julia 1.10.12 with two threads passed 24 model checks, 38 metadata lifetime and response checks and 38 release-memory checks. Python 3.14.4 passed 20 metadata and 9 model lifecycle tests. For the same data and seed, Julia preserved all 1653 bytes returned by C and the Python dictionary matched all 15 outputs. A separate compiled model double with the native encoder and C query rejected five ambiguous declarations, including both orders of conflicting lengths. C returned -1 and a null result. Python raised OutputMetadataError and freed each error exactly once. Two valid controls passed, including a zero length with an extension field."
+        },
+        {
+          "base": "2dcdc04daecee8da8a666f01aba652e7882ad438",
+          "julia": "1.10.12",
+          "tests": [
+            "make test_output_metadata",
+            "julia/test/output_metadata_tests.jl",
+            "julia/test/output_metadata_lifecycle_tests.jl",
+            "python/test/test_output_metadata.py"
+          ],
+          "result": "passed",
+          "detail": "Fresh Linux build at d9230b2 with Stan bd6c3dd and Stan Math 00d8513. The native schema check, 24 Julia model assertions, 38 Julia lifetime and response assertions and 20 Python tests passed."
         }
       ]
     }
