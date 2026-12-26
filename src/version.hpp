@@ -13,7 +13,7 @@
 
 #define BRIDGESTAN_MAJOR 2
 #define BRIDGESTAN_MINOR 9
-#define BRIDGESTAN_PATCH 3
+#define BRIDGESTAN_PATCH 4
 
 namespace bridgestan {
 

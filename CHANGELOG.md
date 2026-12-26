@@ -1,10 +1,13 @@
 # Changelog
 
-## Unreleased
+## 2.9.4
 
 - Rust: `download_bridgestan_src()` installs the source commits this fork pins,
   as the Julia, Python and R packages do, in the directory they share. Since
   2.9.1 it had asked upstream for a release that does not exist and failed.
+- Julia: clarify how to enable threading for `release_memory` and how much
+  memory glibc can retain. Report missing model functions consistently in
+  `release_memory` and `output_metadata`.
 
 ## 2.9.3
 
