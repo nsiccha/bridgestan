@@ -1,6 +1,6 @@
 {
   "repo": "https://github.com/nsiccha/bridgestan",
-  "commit": "bdea3b216c76f0b0880c8f5927b76167b70ad86b",
+  "commit": "edce4e02c41e269a699572e7e3cae0971e0b8193",
   "submodules": {
     "math": {
       "repo": "https://github.com/nsiccha/math",
@@ -8,7 +8,7 @@
     },
     "stan": {
       "repo": "https://github.com/nsiccha/stan",
-      "commit": "ddf3ab9f8cf6fdad7ad3e532a23540f9f7706b26"
+      "commit": "bd6c3ddfb576447b719ccc744d283ff453d6a0a3"
     }
   }
 }
